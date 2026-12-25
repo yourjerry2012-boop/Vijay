@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account containing PII, language preference, and in-app reward points.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "instagramHandle": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9._]*$" },
+        "niche": { "type": "string", "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 220 },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "points": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "lastTaskDate": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "instagramHandle", "niche", "bio", "language", "points", "streakDays", "lastTaskDate", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly browsable creator profile without PII for voluntary community discovery.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "instagramHandle": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9._]+$" },
+        "niche": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 220 },
+        "points": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "instagramHandle", "niche", "bio", "points", "likesCount", "isPublic", "createdAt", "updatedAt"]
+    },
+    "ReelPromotion": {
+      "title": "ReelPromotion",
+      "description": "Public Instagram Reel link submitted by a creator for organic community discovery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "instagramHandle": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9._]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "caption": { "type": "string", "maxLength": 260 },
+        "reelUrl": { "type": "string", "minLength": 10, "maxLength": 240 },
+        "niche": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "coverKey": { "type": "string", "enum": ["travel", "lifestyle", "fashion", "gradient-rose", "gradient-violet", "gradient-obsidian"] },
+        "isPublic": { "type": "boolean" },
+        "likesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "creatorName", "instagramHandle", "title", "caption", "reelUrl", "niche", "coverKey", "isPublic", "likesCount", "createdAt", "updatedAt"]
+    },
+    "ProfileLike": {
+      "title": "ProfileLike",
+      "description": "Tracks a voluntary like from a signed-in user to a public profile.",
+      "type": "object",
+      "properties": {
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "likerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["profileId", "likerUid", "createdAt"]
+    },
+    "ReelLike": {
+      "title": "ReelLike",
+      "description": "Tracks a voluntary like from a signed-in user to a community Reel.",
+      "type": "object",
+      "properties": {
+        "reelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "likerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reelId", "likerUid", "createdAt"]
+    },
+    "TaskLog": {
+      "title": "TaskLog",
+      "description": "Daily organic growth challenge completion record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pointsAwarded": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "taskId", "pointsAwarded", "createdAt"]
+    },
+    "GrowthEntry": {
+      "title": "GrowthEntry",
+      "description": "Manual Instagram follower count snapshot for weekly progress charting.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "followers": { "type": "integer" },
+        "following": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "dateKey", "followers", "following", "note", "createdAt", "updatedAt"]
+    },
+    "UserBlock": {
+      "title": "UserBlock",
+      "description": "Private block entry hiding a creator from the user's community feeds.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockedUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockedHandle": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "blockedUid", "blockedHandle", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Spam or safety report filed against a profile or Reel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["profile", "reel"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetHandle": { "type": "string", "maxLength": 32 },
+        "reason": { "type": "string", "enum": ["spam", "fake", "harassment", "inappropriate"] },
+        "details": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterUid", "targetType", "targetId", "targetHandle", "reason", "details", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserAccount" },
+      "description": "Private account doc readable and writable strictly by the owner."
+    },
+    "/publicProfiles/{profileId}": {
+      "schema": { "$ref": "PublicProfile" },
+      "description": "Publicly listed creator profiles for voluntary organic discovery."
+    },
+    "/reels/{reelId}": {
+      "schema": { "$ref": "ReelPromotion" },
+      "description": "Community Reel submissions with voluntary like counters."
+    },
+    "/profileLikes/{likeId}": {
+      "schema": { "$ref": "ProfileLike" },
+      "description": "Atomic voluntary likes on public profiles."
+    },
+    "/reelLikes/{likeId}": {
+      "schema": { "$ref": "ReelLike" },
+      "description": "Atomic voluntary likes on community Reels."
+    },
+    "/taskLogs/{logId}": {
+      "schema": { "$ref": "TaskLog" },
+      "description": "Daily task completion logs scoped per user."
+    },
+    "/growthEntries/{entryId}": {
+      "schema": { "$ref": "GrowthEntry" },
+      "description": "Manual follower count logs scoped per user."
+    },
+    "/blocks/{blockId}": {
+      "schema": { "$ref": "UserBlock" },
+      "description": "Per-user block list for community moderation."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "ModerationReport" },
+      "description": "Safety and spam reports submitted by community members."
+    }
+  }
+}

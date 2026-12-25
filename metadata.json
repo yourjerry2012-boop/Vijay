@@ -1,0 +1,6 @@
+{
+  "name": "InstaBoost Pro",
+  "description": "Free organic Instagram growth companion with community profile & Reel discovery, daily challenges, AI caption and hashtag generator, and growth tracking in English and Hindi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,440 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return (
+        isVerifiedEmail() && request.auth.token.email == 'kv6064063@gmail.com'
+      ) || (
+        isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidInstagramHandle(handle) {
+      return handle is string && handle.size() <= 32 && handle.matches('^[a-zA-Z0-9._]*$');
+    }
+
+    function isValidNonEmptyHandle(handle) {
+      return handle is string && handle.size() >= 1 && handle.size() <= 32 && handle.matches('^[a-zA-Z0-9._]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidInstagramReelUrl(url) {
+      return url is string &&
+        url.size() >= 18 &&
+        url.size() <= 240 &&
+        url.matches('^https://(www\\.)?instagram\\.com/(reel|reels|p)/[a-zA-Z0-9_\\-]+.*$');
+    }
+
+    // Entity validation blueprints
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'instagramHandle', 'niche', 'bio',
+          'language', 'points', 'streakDays', 'lastTaskDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'instagramHandle', 'niche', 'bio',
+          'language', 'points', 'streakDays', 'lastTaskDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidInstagramHandle(data.instagramHandle) &&
+        data.niche is string && data.niche.size() <= 40 &&
+        data.bio is string && data.bio.size() <= 220 &&
+        data.language in ['en', 'hi'] &&
+        data.points is int && data.points >= 0 && data.points <= 1000000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.lastTaskDate is string && data.lastTaskDate.size() <= 16 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'instagramHandle', 'niche', 'bio',
+          'points', 'likesCount', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'instagramHandle', 'niche', 'bio',
+          'points', 'likesCount', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidNonEmptyHandle(data.instagramHandle) &&
+        data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 40 &&
+        data.bio is string && data.bio.size() <= 220 &&
+        data.points is int && data.points >= 0 && data.points <= 1000000 &&
+        data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReel(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'creatorName', 'instagramHandle', 'title', 'caption',
+          'reelUrl', 'niche', 'coverKey', 'isPublic', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'creatorName', 'instagramHandle', 'title', 'caption',
+          'reelUrl', 'niche', 'coverKey', 'isPublic', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80 &&
+        isValidNonEmptyHandle(data.instagramHandle) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.caption is string && data.caption.size() <= 260 &&
+        isValidInstagramReelUrl(data.reelUrl) &&
+        data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 40 &&
+        data.coverKey in ['travel', 'lifestyle', 'fashion', 'gradient-rose', 'gradient-violet', 'gradient-obsidian'] &&
+        data.isPublic is bool &&
+        data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProfileLike(data) {
+      return data.keys().hasAll(['profileId', 'likerUid', 'createdAt']) &&
+        data.keys().hasOnly(['profileId', 'likerUid', 'createdAt']) &&
+        isValidId(data.profileId) &&
+        isValidId(data.likerUid) &&
+        data.likerUid == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReelLike(data) {
+      return data.keys().hasAll(['reelId', 'likerUid', 'createdAt']) &&
+        data.keys().hasOnly(['reelId', 'likerUid', 'createdAt']) &&
+        isValidId(data.reelId) &&
+        isValidId(data.likerUid) &&
+        data.likerUid == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTaskLog(data) {
+      return data.keys().hasAll(['ownerId', 'dateKey', 'taskId', 'pointsAwarded', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'dateKey', 'taskId', 'pointsAwarded', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidDateKey(data.dateKey) &&
+        isValidId(data.taskId) &&
+        data.taskId.size() <= 48 &&
+        data.pointsAwarded is int && data.pointsAwarded >= 5 && data.pointsAwarded <= 50 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGrowthEntry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'dateKey', 'followers', 'following', 'note', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'dateKey', 'followers', 'following', 'note', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidDateKey(data.dateKey) &&
+        data.followers is int && data.followers >= 0 && data.followers <= 1000000000 &&
+        data.following is int && data.following >= 0 && data.following <= 1000000 &&
+        data.note is string && data.note.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBlock(data) {
+      return data.keys().hasAll(['ownerId', 'blockedUid', 'blockedHandle', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'blockedUid', 'blockedHandle', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.blockedUid) &&
+        data.blockedUid != request.auth.uid &&
+        isValidInstagramHandle(data.blockedHandle) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'reporterUid', 'targetType', 'targetId', 'targetHandle', 'reason', 'details', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'reporterUid', 'targetType', 'targetId', 'targetHandle', 'reason', 'details', 'status', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.reporterUid) &&
+        data.targetType in ['profile', 'reel'] &&
+        isValidId(data.targetId) &&
+        isValidInstagramHandle(data.targetHandle) &&
+        data.reason in ['spam', 'fake', 'harassment', 'inappropriate'] &&
+        data.details is string && data.details.size() <= 300 &&
+        data.status in ['open', 'reviewed', 'dismissed'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Admin marker collection (server/console managed only)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Private User Accounts (PII isolated here)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().email == request.auth.token.email &&
+        incoming().points == 0 &&
+        incoming().streakDays == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'instagramHandle', 'niche', 'bio', 'language', 'updatedAt'])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['points', 'streakDays', 'lastTaskDate', 'updatedAt']) &&
+            incoming().points >= existing().points &&
+            incoming().points <= existing().points + 100 &&
+            incoming().streakDays >= existing().streakDays &&
+            incoming().streakDays <= existing().streakDays + 1
+          )
+        );
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Public Creator Profiles (no PII)
+    match /publicProfiles/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) && (profileId == request.auth.uid || isAdmin() || (resource != null && resource.data.isPublic == true));
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerifiedEmail() &&
+        isValidId(profileId) &&
+        isOwner(profileId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().points >= 0 && incoming().points <= 100 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail() &&
+        isValidId(profileId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Admin moderation
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'updatedAt'])) ||
+          // Owner updates profile details
+          (
+            isOwner(existing().uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'instagramHandle', 'niche', 'bio', 'isPublic', 'updatedAt'])
+          ) ||
+          // Owner syncs points from completed daily task
+          (
+            isOwner(existing().uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['points', 'updatedAt']) &&
+            incoming().points >= existing().points &&
+            incoming().points <= existing().points + 100
+          ) ||
+          // Atomic voluntary like toggle
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (
+              (
+                !exists(/databases/$(database)/documents/profileLikes/$(profileId + '_' + request.auth.uid)) &&
+                existsAfter(/databases/$(database)/documents/profileLikes/$(profileId + '_' + request.auth.uid)) &&
+                incoming().likesCount == existing().likesCount + 1
+              ) ||
+              (
+                exists(/databases/$(database)/documents/profileLikes/$(profileId + '_' + request.auth.uid)) &&
+                !existsAfter(/databases/$(database)/documents/profileLikes/$(profileId + '_' + request.auth.uid)) &&
+                incoming().likesCount == existing().likesCount - 1
+              )
+            )
+          )
+        );
+      allow delete: if (isOwner(profileId) || isAdmin()) && isValidId(profileId);
+    }
+
+    // Community Reel Promotions
+    match /reels/{reelId} {
+      allow get: if isSignedIn() && isValidId(reelId) && (isAdmin() || (resource != null && (resource.data.isPublic == true || resource.data.ownerId == request.auth.uid)));
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerifiedEmail() &&
+        isValidId(reelId) &&
+        isValidReel(incoming()) &&
+        incoming().id == reelId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().isPublic == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail() &&
+        isValidId(reelId) &&
+        isValidReel(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'updatedAt'])) ||
+          (
+            isOwner(existing().ownerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'reelUrl', 'niche', 'coverKey', 'isPublic', 'updatedAt'])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (
+              (
+                !exists(/databases/$(database)/documents/reelLikes/$(reelId + '_' + request.auth.uid)) &&
+                existsAfter(/databases/$(database)/documents/reelLikes/$(reelId + '_' + request.auth.uid)) &&
+                incoming().likesCount == existing().likesCount + 1
+              ) ||
+              (
+                exists(/databases/$(database)/documents/reelLikes/$(reelId + '_' + request.auth.uid)) &&
+                !existsAfter(/databases/$(database)/documents/reelLikes/$(reelId + '_' + request.auth.uid)) &&
+                incoming().likesCount == existing().likesCount - 1
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(reelId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Voluntary Profile Likes
+    match /profileLikes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId) && existing().likerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.likerUid == request.auth.uid;
+      allow create: if isVerifiedEmail() &&
+        isValidId(likeId) &&
+        isValidProfileLike(incoming()) &&
+        likeId == incoming().profileId + '_' + request.auth.uid &&
+        exists(/databases/$(database)/documents/publicProfiles/$(incoming().profileId)) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(likeId) && existing().likerUid == request.auth.uid;
+    }
+
+    // Voluntary Reel Likes
+    match /reelLikes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId) && existing().likerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.likerUid == request.auth.uid;
+      allow create: if isVerifiedEmail() &&
+        isValidId(likeId) &&
+        isValidReelLike(incoming()) &&
+        likeId == incoming().reelId + '_' + request.auth.uid &&
+        exists(/databases/$(database)/documents/reels/$(incoming().reelId)) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(likeId) && existing().likerUid == request.auth.uid;
+    }
+
+    // Daily Task Completion Logs
+    match /taskLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedEmail() &&
+        isValidId(logId) &&
+        isValidTaskLog(incoming()) &&
+        logId == request.auth.uid + '_' + incoming().dateKey + '_' + incoming().taskId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(logId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Manual Follower Growth Entries
+    match /growthEntries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedEmail() &&
+        isValidId(entryId) &&
+        isValidGrowthEntry(incoming()) &&
+        incoming().id == entryId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail() &&
+        isValidId(entryId) &&
+        isOwner(existing().ownerId) &&
+        isValidGrowthEntry(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'followers', 'following', 'note', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+    }
+
+    // User Block List
+    match /blocks/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedEmail() &&
+        isValidId(blockId) &&
+        isValidBlock(incoming()) &&
+        blockId == request.auth.uid + '_' + incoming().blockedUid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(blockId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Moderation & Spam Reports
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if (isSignedIn() && resource.data.reporterUid == request.auth.uid) || isAdmin();
+      allow create: if isVerifiedEmail() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(reportId) &&
+        existing().status == 'open' &&
+        isValidReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+  }
+}
