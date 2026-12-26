@@ -11,14 +11,16 @@ const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === '
 
 app.use(express.json({ limit: '64kb' }));
 
+const cleanGeminiKey = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
+
 const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: cleanGeminiKey,
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
 });
 
 // TTS requires v1beta API version (free tier compatible gemini-3.8-flash-lite-tts).
 const audioAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: cleanGeminiKey,
   apiVersion: 'v1beta',
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
 });
@@ -120,7 +122,7 @@ async function synthesizeWithModel(
 
 app.post('/api/generate-voiceover', async (req, res) => {
   try {
-    if (!process.env.GEMINI_API_KEY) {
+    if (!cleanGeminiKey) {
       res.status(500).json({ error: 'Server Gemini API key is not configured.' });
       return;
     }
@@ -214,7 +216,7 @@ app.post('/api/generate-voiceover', async (req, res) => {
 
 app.post('/api/generate-content', async (req, res) => {
   try {
-    if (!process.env.GEMINI_API_KEY) {
+    if (!cleanGeminiKey) {
       res.status(500).json({ error: 'Server Gemini API key is not configured.' });
       return;
     }
@@ -316,7 +318,7 @@ app.post('/api/generate-content', async (req, res) => {
 
 app.post('/api/generate-reel-script', async (req, res) => {
   try {
-    if (!process.env.GEMINI_API_KEY) {
+    if (!cleanGeminiKey) {
       res.status(500).json({ error: 'Server Gemini API key is not configured.' });
       return;
     }
