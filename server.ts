@@ -196,8 +196,16 @@ app.post('/api/generate-voiceover', async (req, res) => {
       });
       return;
     }
-    if (message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')) {
-      res.status(403).json({ error: 'Please check your GEMINI_API_KEY in Settings > Secrets.' });
+    if (
+      message.includes('401') ||
+      message.includes('UNAUTHENTICATED') ||
+      message.includes('PERMISSION_DENIED') ||
+      message.includes('API_KEY_INVALID')
+    ) {
+      res.status(401).json({
+        code: 'INVALID_API_KEY',
+        error: 'GEMINI_API_KEY is invalid or unauthorized. Please add a valid key from aistudio.google.com/apikey in Render Environment.',
+      });
       return;
     }
     res.status(500).json({ error: `Unable to generate voiceover: ${message.slice(0, 140)}` });
@@ -289,6 +297,17 @@ app.post('/api/generate-content', async (req, res) => {
     const message = err instanceof Error ? err.message : 'Generation failed.';
     if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
       res.status(429).json({ error: 'Rate limit reached. Please wait a moment and try again.' });
+      return;
+    }
+    if (
+      message.includes('401') ||
+      message.includes('UNAUTHENTICATED') ||
+      message.includes('PERMISSION_DENIED') ||
+      message.includes('API_KEY_INVALID')
+    ) {
+      res.status(401).json({
+        error: 'GEMINI_API_KEY is invalid or unauthorized. Please update it in your server Environment settings.',
+      });
       return;
     }
     res.status(500).json({ error: 'Unable to generate content right now. Please try again shortly.' });
@@ -431,6 +450,17 @@ Choose visual from: "hook", "tip", "checklist", "myth", "captions", "tracker", "
     console.error('Reel script error:', message);
     if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
       res.status(429).json({ error: 'Rate limit reached. Please wait a moment and try again.' });
+      return;
+    }
+    if (
+      message.includes('401') ||
+      message.includes('UNAUTHENTICATED') ||
+      message.includes('PERMISSION_DENIED') ||
+      message.includes('API_KEY_INVALID')
+    ) {
+      res.status(401).json({
+        error: 'GEMINI_API_KEY is invalid or unauthorized. Please update it in your server Environment settings.',
+      });
       return;
     }
     res.status(500).json({ error: 'Unable to create custom video script right now.' });

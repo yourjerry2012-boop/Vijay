@@ -124,7 +124,6 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
   const [generatingSceneId, setGeneratingSceneId] = useState<string | null>(null);
   const [generatingAll, setGeneratingAll] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
-  const [ttsQuotaExceeded, setTtsQuotaExceeded] = useState(false);
   const useBrowserVoiceRef = useRef(false);
 
   // Playback & export state
@@ -348,7 +347,6 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
             retryHint?: string;
           };
           if (res.status === 429 || errJson.code === 'TTS_QUOTA_EXCEEDED') {
-            setTtsQuotaExceeded(true);
             setGenError(
               isHi
                 ? `Gemini TTS की आज की फ्री लिमिट पूरी हो गई है${errJson.retryHint ? ` (${errJson.retryHint} बाद रीसेट)` : ''}। आप नीचे दिए बटन से फ़्री ब्राउज़र हिंदी वॉइस में तुरंत प्रीव्यू चला सकते हैं।`
@@ -365,7 +363,6 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
           }
           return false;
         }
-        setTtsQuotaExceeded(false);
         const arrayBuf = await res.arrayBuffer();
         const ctx = ensureAudioContext();
         const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
@@ -418,7 +415,6 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
           retryHint?: string;
         };
         if (res.status === 429 || errJson.code === 'TTS_QUOTA_EXCEEDED') {
-          setTtsQuotaExceeded(true);
           setGenError(
             isHi
               ? `Gemini TTS की आज की फ्री लिमिट पूरी हो गई है${errJson.retryHint ? ` (${errJson.retryHint} बाद रीसेट)` : ''}। आप नीचे दिए बटन से फ़्री ब्राउज़र वॉइस में प्रीव्यू चला सकते हैं।`
@@ -436,7 +432,6 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         return false;
       }
 
-      setTtsQuotaExceeded(false);
       const arrayBuf = await res.arrayBuffer();
       const ctx = ensureAudioContext();
       const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
@@ -1481,24 +1476,22 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
             {genError && (
               <div className="w-full pt-2 space-y-2" role="alert">
                 <p className="text-xs text-amber-300 text-center leading-relaxed">{genError}</p>
-                {ttsQuotaExceeded && (
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void startPlayback(false, 'browser')}
-                      className="flex-1 min-h-[38px] px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      {isHi ? 'फ़्री ब्राउज़र वॉइस से प्रीव्यू' : 'Preview w/ Browser Voice'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void startPlayback(true, 'music-only')}
-                      className="flex-1 min-h-[38px] px-3 rounded-xl bg-zinc-950 border border-zinc-700 hover:border-zinc-500 text-xs font-semibold text-zinc-200 cursor-pointer"
-                    >
-                      {isHi ? 'सिर्फ़ म्यूज़िक के साथ डाउनलोड' : 'Export Music Only'}
-                    </button>
-                  </div>
-                )}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void startPlayback(false, 'browser')}
+                    className="flex-1 min-h-[38px] px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    {isHi ? 'फ़्री ब्राउज़र वॉइस से प्रीव्यू' : 'Preview w/ Browser Voice'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void startPlayback(true, 'music-only')}
+                    className="flex-1 min-h-[38px] px-3 rounded-xl bg-zinc-950 border border-zinc-700 hover:border-zinc-500 text-xs font-semibold text-zinc-200 cursor-pointer"
+                  >
+                    {isHi ? 'सिर्फ़ म्यूज़िक के साथ डाउनलोड' : 'Export Music Only'}
+                  </button>
+                </div>
               </div>
             )}
           </div>
