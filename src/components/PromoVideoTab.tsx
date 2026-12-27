@@ -116,7 +116,7 @@ function getSceneTitle(scene: VideoScene, lang: VoiceLang): string {
 }
 
 const DEFAULT_TEMPLATE =
-  VIDEO_TEMPLATES.find((t) => t.id === 'account-suspended') ?? VIDEO_TEMPLATES[0];
+  VIDEO_TEMPLATES.find((t) => t.id === 'instaboost-ad') ?? VIDEO_TEMPLATES[0];
 
 export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast }) => {
   const isHi = language === 'hi';

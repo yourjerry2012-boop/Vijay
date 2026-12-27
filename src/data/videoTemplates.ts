@@ -16,7 +16,13 @@ export type SceneVisual =
   | 'ig-email'
   | 'ig-appeal'
   | 'ig-scam'
-  | 'ig-restored';
+  | 'ig-restored'
+  | 'ad-hook'
+  | 'ad-brand'
+  | 'ad-safe'
+  | 'ad-features'
+  | 'ad-growth'
+  | 'ad-cta';
 
 export interface VideoScene {
   id: string;
@@ -53,6 +59,146 @@ export interface VideoTemplate {
 }
 
 export const VIDEO_TEMPLATES: VideoTemplate[] = [
+  {
+    id: 'instaboost-ad',
+    badgeHi: 'ऑफ़िशियल ऐड',
+    badgeEn: 'Official Ad',
+    nameHi: 'InstaBoost Pro प्रोमो ऐड',
+    nameEn: 'InstaBoost Pro Promo Ad',
+    descHi: 'ऐप का दमदार सिनेमैटिक ऐड वीडियो — डीप मेल वॉइस, रियल फोटो और इंस्टॉल लिंक के साथ।',
+    descEn: 'High-impact cinematic promo ad for InstaBoost Pro with deep male voice and install CTA.',
+    defaultMood: 'upbeat',
+    defaultVoice: 'Charon',
+    accent: ['#ec4899', '#8b5cf6'],
+    scenes: [
+      {
+        id: 'ad-1',
+        step: '01',
+        kicker: 'Stop Scrolling',
+        titleHi: 'ID ग्रो नहीं हो रही?',
+        titleEn: 'Stuck At Low Reach?',
+        titleHinglish: 'ID Grow Nahi Ho Rahi?',
+        bulletsHi: ['रोज़ रील्स डाल के थक गए?', 'फेक ट्रिक्स छोड़िए', 'असली ग्रोथ सिस्टम अपनाएं'],
+        bulletsEn: ['Posting daily with zero lift?', 'Skip fake bot tricks', 'Switch to real organic growth'],
+        bulletsHinglish: ['Daily reels daal ke thak gaye?', 'Fake tricks chhodo bhai', 'Real organic system apnao'],
+        scriptHi:
+          'रुको भाई… रोज़ रील्स डाल के भी फॉलोअर्स अटक गए हैं? अब फेक ट्रिक्स बिल्कुल छोड़ दो।',
+        scriptEn:
+          'Hold on… posting Reels every day and still stuck at the same count? Skip the fake tricks.',
+        scriptHinglish:
+          'Ruko bhai… daily reels daal ke bhi followers atak gaye hain? Ab fake tricks bilkul chhodo.',
+        fallbackDuration: 6.2,
+        visual: 'ad-hook',
+        cardLabel: 'REAL GROWTH',
+        cardHighlight: '0% Bots · 100% Organic',
+      },
+      {
+        id: 'ad-2',
+        step: '02',
+        kicker: 'Meet The App',
+        titleHi: 'पेश है InstaBoost Pro',
+        titleEn: 'Meet InstaBoost Pro',
+        titleHinglish: 'InstaBoost Pro',
+        bulletsHi: ['बिल्कुल फ्री क्रिएटर ऐप', 'हिंदी + इंग्लिश सपोर्ट', 'फ़ोन पर तुरंत इंस्टॉल करें'],
+        bulletsEn: ['Free creator companion', 'Hindi + English support', 'Install straight on your phone'],
+        bulletsHinglish: ['Free creator app', 'Hindi + English support', 'Phone par turant install'],
+        scriptHi:
+          'मिलिए InstaBoost Pro से — इंडियन क्रिएटर्स का फ्री, सेफ और स्मार्ट ऑर्गेनिक ग्रोथ ऐप।',
+        scriptEn:
+          'Meet InstaBoost Pro — a free, safe, and smart organic growth companion built for creators.',
+        scriptHinglish:
+          'Milie InstaBoost Pro se — Indian creators ka free, safe aur smart organic growth app.',
+        fallbackDuration: 6.4,
+        visual: 'ad-brand',
+        cardLabel: 'OFFICIAL APP',
+        cardHighlight: 'Free Creator Studio',
+      },
+      {
+        id: 'ad-3',
+        step: '03',
+        kicker: 'Zero Risk',
+        titleHi: 'पासवर्ड कभी नहीं मांगता',
+        titleEn: 'Zero Password Needed',
+        titleHinglish: 'Password Kabhi Nahi',
+        bulletsHi: ['सिर्फ़ Google से सुरक्षित लॉगिन', 'कोई बॉट या ऑटो-फ़ॉलो नहीं', 'आपका अकाउंट पूरी तरह सेफ'],
+        bulletsEn: ['Safe Google sign-in only', 'No bots or auto-follow', 'Your account stays safe'],
+        bulletsHinglish: ['Sirf Google safe login', 'No bots, no auto-follow', 'Account 100% safe'],
+        scriptHi:
+          'ना इंस्टाग्राम पासवर्ड देना, ना कोई रिस्की बॉट। बस Google से सेफ लॉगिन और असली कम्युनिटी।',
+        scriptEn:
+          'No Instagram password required and zero risky bots. Just safe Google sign-in and a real community.',
+        scriptHinglish:
+          'Na Instagram password dena, na koi risky bot. Bas Google se safe login aur real community.',
+        fallbackDuration: 6.8,
+        visual: 'ad-safe',
+        cardLabel: '100% SAFE',
+        cardHighlight: 'No Password Ever',
+      },
+      {
+        id: 'ad-4',
+        step: '04',
+        kicker: 'All-In-One Studio',
+        titleHi: 'कैप्शन, रील्स और वीडियो',
+        titleEn: 'Captions, Reels & More',
+        titleHinglish: 'Sab Kuch Ek App Mein',
+        bulletsHi: ['AI कैप्शन और हैशटैग', 'रील्स प्रमोट और डिस्कवर', 'इन-बिल्ट वीडियो स्टूडियो'],
+        bulletsEn: ['AI captions & hashtags', 'Promote & discover Reels', 'Built-in Reel Video Studio'],
+        bulletsHinglish: ['AI captions & hashtags', 'Reels promote & discover', 'Built-in video studio'],
+        scriptHi:
+          'एआई कैप्शन, ट्रेंडिंग हैशटैग, रील शेयरिंग और वीडियो स्टूडियो… सब कुछ एक ही ऐप में तैयार।',
+        scriptEn:
+          'AI captions, trending hashtags, Reel sharing, and a built-in video studio — all in one place.',
+        scriptHinglish:
+          'AI captions, trending hashtags, reel sharing aur video studio… sab kuch ek hi app mein.',
+        fallbackDuration: 6.8,
+        visual: 'ad-features',
+        cardLabel: 'CREATOR TOOLS',
+        cardHighlight: 'All-In-One',
+      },
+      {
+        id: 'ad-5',
+        step: '05',
+        kicker: 'Daily Progress',
+        titleHi: 'अपनी ग्रोथ खुद ट्रैक करें',
+        titleEn: 'Track Your Real Growth',
+        titleHinglish: 'Real Growth Track Karo',
+        bulletsHi: ['डेली आसान ग्रोथ टास्क', 'लाइव फॉलोअर ग्राफ', 'लगातार स्ट्रीक बनाएं'],
+        bulletsEn: ['Simple daily growth tasks', 'Live follower chart', 'Build consistent streaks'],
+        bulletsHinglish: ['Daily organic tasks', 'Live follower graph', 'Streak alive rakho'],
+        scriptHi:
+          'हर दिन आसान ऑर्गेनिक टास्क पूरे करो और चार्ट में अपना असली फॉलोअर ग्राफ बढ़ते हुए देखो।',
+        scriptEn:
+          'Finish simple daily organic tasks and watch your real follower graph climb week by week.',
+        scriptHinglish:
+          'Har din simple organic tasks poore karo aur chart mein apna real follower graph badhte dekho.',
+        fallbackDuration: 6.8,
+        visual: 'ad-growth',
+        cardLabel: 'LIVE TRACKER',
+        cardHighlight: '+890 Organic',
+      },
+      {
+        id: 'ad-6',
+        step: '06',
+        kicker: 'Install Free Now',
+        titleHi: 'अभी इंस्टॉल और शेयर करें',
+        titleEn: 'Install Free Today',
+        titleHinglish: 'Abhi Free Install Karo',
+        bulletsHi: ['लिंक खोलकर Add to Home करें', 'दोस्तों को अभी शेयर करें', 'आज से असली ग्रोथ शुरू'],
+        bulletsEn: ['Open link & Add to Home', 'Share with creator friends', 'Start growing safely today'],
+        bulletsHinglish: ['Link kholo & Install karo', 'Doston ko share karo', 'Real growth aaj se shuru'],
+        scriptHi:
+          'अभी vijay-yomx dot onrender dot com खोलो, InstaBoost Pro इंस्टॉल करो… और आज से असली ग्रोथ शुरू करो!',
+        scriptEn:
+          'Open vijay-yomx dot onrender dot com right now, install InstaBoost Pro free, and start growing organically today!',
+        scriptHinglish:
+          'Abhi vijay-yomx dot onrender dot com kholo, app install karo… aur aaj se real growth shuru karo!',
+        fallbackDuration: 7.4,
+        visual: 'ad-cta',
+        cardLabel: 'FREE INSTALL',
+        cardHighlight: 'vijay-yomx.onrender.com',
+      },
+    ],
+  },
   {
     id: 'app-guide',
     badgeHi: 'ऐप गाइड',

@@ -235,6 +235,12 @@ const CINEMA_STORY_VISUALS = new Set([
   'ig-appeal',
   'ig-scam',
   'ig-restored',
+  'ad-hook',
+  'ad-brand',
+  'ad-safe',
+  'ad-features',
+  'ad-growth',
+  'ad-cta',
 ]);
 
 function pickCinemaPhoto(
@@ -245,17 +251,26 @@ function pickCinemaPhoto(
 ): HTMLImageElement | undefined {
   switch (visual) {
     case 'ig-suspended':
+    case 'ad-hook':
       return images.igSuspended || images.hero;
+    case 'ad-brand':
+      return images.hero || images.igRestored;
     case 'ig-email':
+    case 'ad-safe':
       return images.igEmail || images.hero;
     case 'ig-appeal':
+    case 'ad-features':
       return images.igAppeal || images.hero;
     case 'ig-scam':
       return images.igWarning || images.hero;
     case 'ig-restored':
+    case 'ad-growth':
+    case 'ad-cta':
       return images.igRestored || images.hero;
     case 'cta':
-      if (templateId === 'account-suspended') return images.igRestored || images.hero;
+      if (templateId === 'account-suspended' || templateId === 'instaboost-ad') {
+        return images.igRestored || images.hero;
+      }
       break;
     default:
       break;
@@ -270,28 +285,36 @@ function getGradeTint(visual: VideoScene['visual'], templateId: string): {
   bot: string;
   accentWash: string;
 } {
-  if (visual === 'ig-suspended') {
+  if (visual === 'ig-suspended' || visual === 'ad-hook') {
     return {
       top: 'rgba(10, 6, 10, 0.72)',
       mid: 'rgba(28, 8, 14, 0.16)',
       bot: 'rgba(6, 5, 8, 0.84)',
-      accentWash: 'rgba(244, 63, 94, 0.14)',
+      accentWash: 'rgba(244, 63, 94, 0.16)',
     };
   }
-  if (visual === 'ig-email') {
+  if (visual === 'ad-brand') {
+    return {
+      top: 'rgba(12, 6, 20, 0.72)',
+      mid: 'rgba(42, 12, 54, 0.14)',
+      bot: 'rgba(6, 4, 12, 0.86)',
+      accentWash: 'rgba(236, 72, 153, 0.2)',
+    };
+  }
+  if (visual === 'ig-email' || visual === 'ad-safe') {
     return {
       top: 'rgba(4, 14, 16, 0.72)',
       mid: 'rgba(8, 28, 28, 0.12)',
       bot: 'rgba(4, 10, 12, 0.82)',
-      accentWash: 'rgba(16, 185, 129, 0.12)',
+      accentWash: 'rgba(16, 185, 129, 0.14)',
     };
   }
-  if (visual === 'ig-appeal') {
+  if (visual === 'ig-appeal' || visual === 'ad-features') {
     return {
       top: 'rgba(6, 8, 20, 0.56)',
       mid: 'rgba(12, 10, 30, 0.08)',
       bot: 'rgba(5, 6, 14, 0.88)',
-      accentWash: 'rgba(59, 130, 246, 0.16)',
+      accentWash: 'rgba(139, 92, 246, 0.18)',
     };
   }
   if (visual === 'ig-scam') {
@@ -302,12 +325,17 @@ function getGradeTint(visual: VideoScene['visual'], templateId: string): {
       accentWash: 'rgba(225, 29, 72, 0.18)',
     };
   }
-  if (visual === 'ig-restored' || (visual === 'cta' && templateId === 'account-suspended')) {
+  if (
+    visual === 'ig-restored' ||
+    visual === 'ad-growth' ||
+    visual === 'ad-cta' ||
+    (visual === 'cta' && (templateId === 'account-suspended' || templateId === 'instaboost-ad'))
+  ) {
     return {
-      top: 'rgba(24, 18, 10, 0.52)',
+      top: 'rgba(24, 18, 10, 0.54)',
       mid: 'rgba(255, 196, 112, 0.06)',
-      bot: 'rgba(14, 10, 8, 0.76)',
-      accentWash: 'rgba(245, 158, 11, 0.14)',
+      bot: 'rgba(14, 10, 8, 0.78)',
+      accentWash: 'rgba(245, 158, 11, 0.16)',
     };
   }
   return {
@@ -1203,6 +1231,262 @@ function drawCinemaStoryOverlay(
       ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(p.label, px + pw / 2, py + 35);
     });
+    return;
+  }
+
+  // ------------------------------------------------------------------
+  // INSTABOOST PRO OFFICIAL PROMO AD — BESPOKE GLASS OVERLAYS (9:16)
+  // ------------------------------------------------------------------
+  if (scene.visual === 'ad-hook') {
+    const y = 198 + slideUp;
+    drawGlassCard(
+      ctx,
+      pad,
+      y,
+      cardW,
+      142,
+      28,
+      'rgba(236, 72, 153, 0.56)',
+      'rgba(24, 10, 22, 0.8)',
+      'rgba(12, 8, 16, 0.72)',
+      'rgba(236, 72, 153, 0.28)'
+    );
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f9a8d4';
+    ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('REAL CREATOR PROBLEM', cx, y + 38);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px "Outfit", sans-serif';
+    ctx.fillText('0% Bots · 100% Organic', cx, y + 78);
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Ab safe & smart creator growth ka waqt hai', cx, y + 114);
+    return;
+  }
+
+  if (scene.visual === 'ad-brand') {
+    const y = 212 + slideUp;
+    const brandImg = images.brand;
+    if (brandImg) {
+      ctx.save();
+      const iconS = 104 + beatPulse * 6;
+      ctx.shadowColor = 'rgba(236, 72, 153, 0.55)';
+      ctx.shadowBlur = 34;
+      drawRoundedRect(ctx, cx - iconS / 2, y, iconS, iconS, 28);
+      ctx.clip();
+      ctx.drawImage(brandImg, cx - iconS / 2, y, iconS, iconS);
+      ctx.restore();
+    }
+    drawGlassCard(
+      ctx,
+      pad + 18,
+      y + 128,
+      cardW - 36,
+      118,
+      26,
+      'rgba(236, 72, 153, 0.54)',
+      'rgba(18, 10, 26, 0.8)',
+      'rgba(10, 8, 18, 0.72)',
+      'rgba(147, 51, 234, 0.25)'
+    );
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px "Outfit", sans-serif';
+    ctx.fillText('InstaBoost Pro', cx, y + 174);
+    ctx.fillStyle = '#f5d0fe';
+    ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Free · Hindi + English · Zero Password', cx, y + 210);
+    return;
+  }
+
+  if (scene.visual === 'ad-safe') {
+    const y = 186 + slideUp;
+    const items = [
+      { label: 'No Instagram Password', onAt: 0.08 },
+      { label: 'Zero Bots or Auto-Follow', onAt: 0.3 },
+      { label: 'Safe Google Sign-In Only', onAt: 0.52 },
+    ];
+    items.forEach((item, i) => {
+      const iy = y + i * 66;
+      const lit = t >= item.onAt;
+      drawGlassCard(
+        ctx,
+        pad + 14,
+        iy,
+        cardW - 28,
+        54,
+        20,
+        lit ? 'rgba(16, 185, 129, 0.62)' : 'rgba(255,255,255,0.2)',
+        'rgba(8, 22, 18, 0.82)',
+        'rgba(8, 14, 14, 0.72)'
+      );
+      ctx.fillStyle = lit ? '#10b981' : 'rgba(255,255,255,0.2)';
+      ctx.beginPath();
+      ctx.arc(pad + 46, iy + 27, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = lit ? '#04120c' : '#fff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 16px sans-serif';
+      ctx.fillText('✓', pad + 46, iy + 33);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(item.label, pad + 72, iy + 33);
+    });
+    return;
+  }
+
+  if (scene.visual === 'ad-features') {
+    // Sleek 2x2 glass tiles tucked cleanly over the dark sweater below her hands
+    const startY = 856 + slideUp * 0.5;
+    const gap = 14;
+    const tileW = (cardW - gap) / 2;
+    const tileH = 82;
+    const tiles = [
+      { title: 'AI Captions', sub: 'Hinglish & Hindi', color: '#ec4899' },
+      { title: 'Hashtags', sub: 'Organic discovery', color: '#8b5cf6' },
+      { title: 'Reels Hub', sub: 'Share & grow', color: '#38bdf8' },
+      { title: 'Video Studio', sub: 'Export HD Reels', color: '#f59e0b' },
+    ];
+    tiles.forEach((tile, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const tx = pad + col * (tileW + gap);
+      const ty = startY + row * (tileH + gap);
+      const active = t >= i * 0.16;
+      drawGlassCard(
+        ctx,
+        tx,
+        ty,
+        tileW,
+        tileH,
+        20,
+        active ? hexToRgba(tile.color, 0.72) : 'rgba(255,255,255,0.2)',
+        'rgba(12, 12, 22, 0.84)',
+        'rgba(8, 8, 16, 0.76)',
+        active ? hexToRgba(tile.color, 0.24) : undefined
+      );
+      ctx.textAlign = 'left';
+      ctx.fillStyle = tile.color;
+      ctx.beginPath();
+      ctx.arc(tx + 24, ty + 30, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 20px "Outfit", sans-serif';
+      ctx.fillText(tile.title, tx + 40, ty + 36);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(tile.sub, tx + 40, ty + 61);
+    });
+    return;
+  }
+
+  if (scene.visual === 'ad-growth') {
+    const y = 186 + slideUp;
+    drawGlassCard(
+      ctx,
+      pad + 12,
+      y,
+      cardW - 24,
+      208,
+      28,
+      'rgba(245, 158, 11, 0.56)',
+      'rgba(22, 16, 10, 0.82)',
+      'rgba(12, 10, 8, 0.74)',
+      'rgba(245, 158, 11, 0.2)'
+    );
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('LIVE ORGANIC TRACKER', pad + 40, y + 36);
+    const num = Math.round(1240 + 890 * Math.min(1, t * 1.25));
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 44px "Outfit", sans-serif';
+    ctx.fillText(num.toLocaleString(), pad + 40, y + 84);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`+${num - 1240} ↑`, pad + 196, y + 79);
+
+    const gx = pad + 40;
+    const gy = y + 106;
+    const gw = cardW - 104;
+    const gh = 78;
+    const pts = [0.85, 0.72, 0.58, 0.44, 0.3, 0.16, 0.05];
+    const prog = Math.min(1, t * 1.3);
+    const maxI = (pts.length - 1) * prog;
+    const lx = gx + (gw / (pts.length - 1)) * maxI;
+    const p0 = pts[Math.floor(maxI)];
+    const p1 = pts[Math.min(pts.length - 1, Math.floor(maxI) + 1)];
+    const ly = gy + gh * (p0 + (p1 - p0) * (maxI - Math.floor(maxI)));
+    const lg = ctx.createLinearGradient(gx, 0, gx + gw, 0);
+    lg.addColorStop(0, '#ec4899');
+    lg.addColorStop(1, '#10b981');
+    ctx.strokeStyle = lg;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= Math.floor(maxI); i++) {
+      const px = gx + (gw / (pts.length - 1)) * i;
+      const py = gy + gh * pts[i];
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(lx, ly);
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 7 + beatPulse * 3, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  if (scene.visual === 'ad-cta') {
+    const y = 186 + slideUp;
+    const brandImg = images.brand;
+    if (brandImg) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(236, 72, 153, 0.5)';
+      ctx.shadowBlur = 28;
+      drawRoundedRect(ctx, cx - 44, y, 88, 88, 24);
+      ctx.clip();
+      ctx.drawImage(brandImg, cx - 44, y, 88, 88);
+      ctx.restore();
+    }
+    drawGlassCard(
+      ctx,
+      pad + 8,
+      y + 106,
+      cardW - 16,
+      146,
+      28,
+      'rgba(236, 72, 153, 0.65)',
+      'rgba(20, 12, 22, 0.84)',
+      'rgba(10, 8, 12, 0.78)',
+      'rgba(236, 72, 153, 0.28)'
+    );
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px "Outfit", sans-serif';
+    ctx.fillText('InstaBoost Pro', cx, y + 148);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('vijay-yomx.onrender.com', cx, y + 184);
+
+    // Pulsing Install Free pill
+    const pulse = 1 + Math.sin(globalTime * 4.5) * 0.03;
+    ctx.save();
+    ctx.translate(cx, y + 220);
+    ctx.scale(pulse, pulse);
+    const btnG = ctx.createLinearGradient(-128, -20, 128, 20);
+    btnG.addColorStop(0, '#ec4899');
+    btnG.addColorStop(1, '#9333ea');
+    ctx.fillStyle = btnG;
+    drawRoundedRect(ctx, -128, -20, 256, 40, 20);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('INSTALL FREE APP  ↗', 0, 6);
+    ctx.restore();
   }
 }
 
@@ -1402,6 +1686,57 @@ function drawLandscapeStoryOverlay(
       ctx.fillStyle = '#fff';
       ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(p, px + pw / 2, cardY + 177);
+    });
+    return;
+  }
+
+  // Landscape 16:9 overlays for InstaBoost Pro Official Promo Ad
+  if (scene.visual === 'ad-cta' || scene.visual === 'ad-brand') {
+    const brandImg = images.brand;
+    drawGlassCard(ctx, cardX, cardY, cardW, 230, 28, 'rgba(236,72,153,0.6)');
+    if (brandImg) {
+      ctx.save();
+      drawRoundedRect(ctx, cx - 38, cardY + 24, 76, 76, 22);
+      ctx.clip();
+      ctx.drawImage(brandImg, cx - 38, cardY + 24, 76, 76);
+      ctx.restore();
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 28px "Outfit", sans-serif';
+    ctx.fillText('InstaBoost Pro', cx, cardY + 136);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('vijay-yomx.onrender.com', cx, cardY + 168);
+    ctx.fillStyle = '#ec4899';
+    drawRoundedRect(ctx, cx - 110, cardY + 182, 220, 34, 17);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(scene.visual === 'ad-cta' ? 'INSTALL FREE APP ↗' : '0% Bots · 100% Safe', cx, cardY + 205);
+    return;
+  }
+
+  if (scene.visual.startsWith('ad-')) {
+    const items =
+      scene.visual === 'ad-safe'
+        ? ['No Instagram Password', 'Zero Bots or Auto-Follow', 'Safe Google Sign-In']
+        : scene.visual === 'ad-features'
+          ? ['AI Captions & Hashtags', 'Reels Hub & Discovery', 'HD Video Studio']
+          : scene.visual === 'ad-growth'
+            ? ['Daily Organic Tasks', 'Live Follower Graph (+890)', 'Consistent Streaks']
+            : ['0% Bots · 100% Organic', 'Real Indian Community', 'Free & Safe App'];
+    drawGlassCard(ctx, cardX, cardY, cardW, 224, 26, 'rgba(236,72,153,0.48)');
+    items.forEach((txt, i) => {
+      const iy = cardY + 54 + i * 58;
+      ctx.fillStyle = '#ec4899';
+      ctx.beginPath();
+      ctx.arc(cardX + 38, iy - 6, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(txt, cardX + 60, iy);
     });
   }
 }
