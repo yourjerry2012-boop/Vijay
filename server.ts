@@ -132,15 +132,15 @@ app.post('/api/generate-voiceover', async (req, res) => {
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 3600) : '';
     const langMode = body.language === 'en' ? 'en' : body.language === 'hinglish' ? 'hinglish' : 'hi';
     const language = langMode === 'en' ? 'en-US' : 'hi-IN';
-    const voice = typeof body.voice === 'string' && ALLOWED_VOICES.has(body.voice) ? body.voice : 'Kore';
+    const voice = typeof body.voice === 'string' && ALLOWED_VOICES.has(body.voice) ? body.voice : 'Charon';
     const style =
       typeof body.style === 'string' && body.style.trim()
         ? body.style.trim().slice(0, 240)
         : langMode === 'hinglish'
-          ? 'Soft, aesthetic, warm Indian creator voice speaking natural modern Hinglish (Hindi mixed with clear English words) like a calm late-night podcast storyteller; gentle breath, smooth pacing, and brief thoughtful pauses between paragraphs'
+          ? 'Deep, rich, warm Indian male baritone voice speaking natural modern Hinglish like a late-night podcast storyteller; calm resonant chest tone, smooth steady pacing, and clear pauses between paragraphs'
           : langMode === 'hi'
-            ? 'Soft, aesthetic, warm Indian creator voice like a calm late-night podcast storyteller; natural conversational Hindi with gentle breath, smooth pacing, and brief thoughtful pauses between paragraphs'
-            : 'Soft, aesthetic, warm studio-podcast creator voice; natural conversational delivery with gentle emotion, smooth pacing, and brief thoughtful pauses between paragraphs';
+            ? 'Deep, rich, warm Indian male baritone voice like a late-night podcast storyteller; natural conversational Hindi with calm resonant chest tone, smooth pacing, and clear pauses between paragraphs'
+            : 'Deep, rich, warm male baritone studio-podcast voice; natural conversational delivery with calm resonant chest tone, smooth pacing, and clear pauses between paragraphs';
 
     if (!text) {
       res.status(400).json({ error: 'Voiceover script text is required.' });

@@ -15,24 +15,30 @@ export function splitAudioBufferByScripts(
   const totalSamples = fullBuffer.length;
   const mono = fullBuffer.getChannelData(0);
 
-  // Estimate relative spoken weight from non-whitespace character count
-  const weights = texts.map((t) => Math.max(8, t.replace(/\s+/g, '').length));
+  // Estimate relative spoken weight from character count plus natural punctuation pause time
+  const weights = texts.map((t) => {
+    const cleanLen = t.replace(/\s+/g, '').length;
+    const majorPauses = (t.match(/[।.?!]/g) || []).length * 10;
+    const ellipsisPauses = (t.match(/…|\.{3}/g) || []).length * 14;
+    const minorPauses = (t.match(/[,;—–-]/g) || []).length * 5;
+    return Math.max(12, cleanLen + majorPauses + ellipsisPauses + minorPauses);
+  });
   const totalWeight = weights.reduce((a, b) => a + b, 0);
 
   const boundaries: number[] = [0];
   let accumWeight = 0;
 
-  // Search ±1.1 seconds around each proportional estimate for the quietest 120ms valley
-  const searchRadius = Math.floor(sampleRate * 1.1);
-  const windowSize = Math.floor(sampleRate * 0.12);
+  // Search ±2.5 seconds around each weighted estimate for the quietest 160ms silence valley
+  const searchRadius = Math.floor(sampleRate * 2.5);
+  const windowSize = Math.floor(sampleRate * 0.16);
   const stepSize = Math.floor(sampleRate * 0.02);
 
   for (let i = 0; i < count - 1; i++) {
     accumWeight += weights[i];
     const estSample = Math.floor((accumWeight / totalWeight) * totalSamples);
-    const minSample = Math.max(boundaries[i] + Math.floor(sampleRate * 1.5), estSample - searchRadius);
+    const minSample = Math.max(boundaries[i] + Math.floor(sampleRate * 1.8), estSample - searchRadius);
     const maxSample = Math.min(
-      totalSamples - Math.floor(sampleRate * 1.5 * (count - 1 - i)),
+      totalSamples - Math.floor(sampleRate * 1.8 * (count - 1 - i)),
       estSample + searchRadius
     );
 
@@ -52,9 +58,9 @@ export function splitAudioBufferByScripts(
         sumSq += v * v;
       }
       const rms = sumSq / Math.max(1, (end - pos) / 2);
-      // Slight preference for staying close to the proportional estimate when pauses tie
+      // Slight preference for staying close to the weighted estimate when silences tie
       const distPenalty = Math.abs(pos + windowSize / 2 - estSample) / (searchRadius * 20);
-      const score = rms + distPenalty * 0.0002;
+      const score = rms + distPenalty * 0.00015;
       if (score < bestRms) {
         bestRms = score;
         bestCenter = pos + Math.floor(windowSize / 2);

@@ -46,7 +46,7 @@ export interface VideoTemplate {
   descHi: string;
   descEn: string;
   defaultMood: MusicMood;
-  defaultVoice: 'Kore' | 'Puck' | 'Zephyr' | 'Charon';
+  defaultVoice: 'Charon' | 'Fenrir' | 'Puck' | 'Zephyr' | 'Kore';
   accent: [string, string];
   scenes: VideoScene[];
   isCustom?: boolean;
@@ -834,7 +834,7 @@ export const VIDEO_TEMPLATES: VideoTemplate[] = [
     descHi: 'असली मोबाइल स्क्रीन वॉकथ्रू के साथ सस्पेंड अकाउंट अपील करने का सही और सुरक्षित तरीका।',
     descEn: 'Realistic step-by-step phone walkthrough of the official Instagram appeal & recovery flow.',
     defaultMood: 'lofi',
-    defaultVoice: 'Kore',
+    defaultVoice: 'Charon',
     accent: ['#f43f5e', '#fb923c'],
     scenes: [
       {

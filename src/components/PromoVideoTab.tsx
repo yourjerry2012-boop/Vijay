@@ -41,15 +41,16 @@ interface PromoVideoTabProps {
 }
 
 type VideoFormat = '9:16' | '16:9';
-type VoiceName = 'Kore' | 'Puck' | 'Zephyr' | 'Charon';
+type VoiceName = 'Charon' | 'Fenrir' | 'Puck' | 'Zephyr' | 'Kore';
 type VoiceLang = 'hinglish' | 'hi' | 'en';
 type VoiceVibe = 'aesthetic' | 'storyteller' | 'hype' | 'calm';
 
 const VOICE_OPTIONS: { id: VoiceName; label: string }[] = [
-  { id: 'Kore', label: 'Kore · Soft Aesthetic' },
+  { id: 'Charon', label: 'Charon · Deep Male' },
+  { id: 'Fenrir', label: 'Fenrir · Bold Baritone' },
+  { id: 'Puck', label: 'Puck · Energetic Male' },
   { id: 'Zephyr', label: 'Zephyr · Warm Studio' },
-  { id: 'Charon', label: 'Charon · Deep Calm' },
-  { id: 'Puck', label: 'Puck · Energetic' },
+  { id: 'Kore', label: 'Kore · Soft Female' },
 ];
 
 const VOICE_VIBES: {
@@ -60,39 +61,39 @@ const VOICE_VIBES: {
 }[] = [
   {
     id: 'aesthetic',
-    labelHi: 'एस्थेटिक सॉफ्ट',
-    labelEn: 'Aesthetic Soft',
+    labelHi: 'डीप एस्थेटिक',
+    labelEn: 'Deep Aesthetic',
     prompt: (lang) =>
       lang === 'hinglish'
-        ? 'Soft, aesthetic, warm Indian creator voice speaking natural modern Hinglish like a late-night studio podcast; gentle breath, emotional warmth, smooth pacing, and soft pauses between paragraphs'
+        ? 'Deep, rich, warm Indian male baritone voice speaking natural modern Hinglish like a late-night podcast creator; resonant chest tone, smooth unhurried pacing, and clear pauses between paragraphs'
         : lang === 'hi'
-          ? 'Soft, aesthetic, warm Indian creator voice like a late-night studio podcast; natural conversational Hindi with gentle breath, smooth pacing, and thoughtful pauses between paragraphs'
-          : 'Soft, aesthetic, warm studio-podcast creator voice with gentle breath, smooth cinematic pacing, and soft pauses between paragraphs',
+          ? 'Deep, rich, warm Indian male baritone voice like a late-night podcast creator; natural conversational Hindi with resonant chest tone, smooth pacing, and clear pauses between paragraphs'
+          : 'Deep, rich, warm male baritone studio-podcast voice with resonant chest tone, smooth cinematic pacing, and clear pauses between paragraphs',
   },
   {
     id: 'storyteller',
-    labelHi: 'स्टोरीटेलर',
-    labelEn: 'Storyteller',
+    labelHi: 'डीप स्टोरीटेलर',
+    labelEn: 'Deep Storyteller',
     prompt: (lang) =>
       lang === 'hinglish'
-        ? 'Calm, authentic Indian storyteller speaking realistic Hinglish with reassuring emotion, subtle suspense pauses, and natural conversational cadence like helping a close friend recover their account'
-        : 'Authentic, calm, reassuring storyteller with subtle emotional pauses and realistic conversational warmth',
+        ? 'Deep, grounded Indian male storyteller speaking realistic Hinglish with calm authority, reassuring warmth, and natural pauses like guiding a close friend step by step'
+        : 'Deep, grounded male storyteller with calm authority, resonant warmth, and natural emotional pauses',
   },
   {
     id: 'hype',
     labelHi: 'क्रिएटर एनर्जी',
-    labelEn: 'Energetic Reel',
+    labelEn: 'Energetic Male',
     prompt: (lang) =>
       lang === 'hinglish'
-        ? 'Confident, upbeat Indian Instagram creator speaking crisp modern Hinglish with engaging hook energy and clean diction'
-        : 'Confident, upbeat Instagram creator narrator with crisp diction and lively engaging pacing',
+        ? 'Confident, deep-voiced Indian male Instagram creator speaking crisp modern Hinglish with engaging hook energy and clear diction'
+        : 'Confident, deep-voiced male Instagram creator narrator with crisp diction and lively engaging pacing',
   },
   {
     id: 'calm',
     labelHi: 'शांत गाइड',
     labelEn: 'Calm Guide',
     prompt: () =>
-      'Gentle, trustworthy, slow-paced step-by-step tutorial guide with crystal clear pronunciation and comforting tone',
+      'Deep, gentle, trustworthy male tutorial guide with slow steady pacing, clear pronunciation, and comforting baritone tone',
   },
 ];
 
@@ -166,16 +167,23 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const musicCtrlRef = useRef<MusicController | null>(null);
   const activeVoiceSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const activeUtterRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakTimerRef = useRef<number | null>(null);
   const destNodeRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const rafRef = useRef<number | null>(null);
   const stopPlaybackRef = useRef<() => void>(() => {});
   const scenesRef = useRef<VideoScene[]>(scenes);
+  const scriptsRef = useRef<Record<string, string>>(scripts);
 
   useEffect(() => {
     scenesRef.current = scenes;
   }, [scenes]);
+
+  useEffect(() => {
+    scriptsRef.current = scripts;
+  }, [scripts]);
 
   const playbackStateRef = useRef({
     playing: false,
@@ -183,6 +191,9 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     sceneStartTime: 0,
     totalStartTime: 0,
     totalDuration: DEFAULT_TEMPLATE.scenes.reduce((acc, s) => acc + s.fallbackDuration, 0),
+    voiceActive: false,
+    voiceEndedAt: null as number | null,
+    voiceStartedAt: 0,
   });
 
   // Preload images for crisp canvas drawing
@@ -209,6 +220,10 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         setImagesLoadedTick((n) => n + 1);
       };
     });
+    // Warm up device voice list so male Hindi voices are ready before Preview starts
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
   }, []);
 
   const ensureAudioContext = useCallback(() => {
@@ -226,26 +241,42 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
 
   const getSceneDuration = useCallback((scene: VideoScene) => {
     const buf = audioBuffersRef.current[scene.id];
-    if (buf) return Math.max(4.5, buf.duration + 0.9);
-    return scene.fallbackDuration;
-  }, []);
+    if (buf) return Math.max(4.5, buf.duration + 0.65);
+    const displayText = (scriptsRef.current[scene.id] || '').trim();
+    const spokenFallback =
+      voiceLang === 'hinglish'
+        ? scene.scriptHi || displayText
+        : displayText || scene.scriptHi || scene.scriptEn;
+    const words = spokenFallback.split(/\s+/).filter(Boolean).length;
+    // Match realistic Hindi/Hinglish speaking pace (~1.85 words/sec + breath pause)
+    const estimatedSec = words > 0 ? words / 1.85 + 2.0 : scene.fallbackDuration;
+    return Math.max(scene.fallbackDuration, Math.min(26, estimatedSec));
+  }, [voiceLang]);
 
   const totalDuration = scenes.reduce((sum, s) => sum + getSceneDuration(s), 0);
 
   const stopPlayback = useCallback((finishRecording = false) => {
     playbackStateRef.current.playing = false;
+    playbackStateRef.current.voiceActive = false;
+    playbackStateRef.current.voiceEndedAt = null;
+    if (speakTimerRef.current !== null) {
+      window.clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
+    }
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
     if (activeVoiceSourceRef.current) {
       try {
+        activeVoiceSourceRef.current.onended = null;
         activeVoiceSourceRef.current.stop();
       } catch {
         // Ignore already stopped
       }
       activeVoiceSourceRef.current = null;
     }
+    activeUtterRef.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -286,7 +317,6 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       const targetLang = langOverride ?? voiceLang;
       setSelectedTemplateId(tpl.id);
       setMusicMood(tpl.defaultMood);
-      setVoice(tpl.defaultVoice);
       setScripts(
         Object.fromEntries(tpl.scenes.map((s) => [s.id, getSceneScript(s, targetLang)]))
       );
@@ -627,14 +657,25 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
 
   const playSceneVoice = useCallback(
     (sceneId: string, ctx: AudioContext, dest: AudioNode | null) => {
+      const st = playbackStateRef.current;
+      st.voiceActive = false;
+      st.voiceEndedAt = null;
+      st.voiceStartedAt = performance.now() / 1000;
+
+      if (speakTimerRef.current !== null) {
+        window.clearTimeout(speakTimerRef.current);
+        speakTimerRef.current = null;
+      }
       if (activeVoiceSourceRef.current) {
         try {
+          activeVoiceSourceRef.current.onended = null;
           activeVoiceSourceRef.current.stop();
         } catch {
           // Ignore
         }
         activeVoiceSourceRef.current = null;
       }
+      activeUtterRef.current = null;
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -644,13 +685,19 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         const src = ctx.createBufferSource();
         src.buffer = buf;
         const gain = ctx.createGain();
-        gain.gain.value = 1.18;
+        gain.gain.value = 1.2;
         src.connect(gain);
         gain.connect(ctx.destination);
         if (dest) gain.connect(dest);
 
+        st.voiceActive = true;
         musicCtrlRef.current?.setDucking(true);
         src.onended = () => {
+          if (activeVoiceSourceRef.current === src) {
+            st.voiceActive = false;
+            st.voiceEndedAt = performance.now() / 1000;
+            activeVoiceSourceRef.current = null;
+          }
           musicCtrlRef.current?.setDucking(false);
         };
         src.start();
@@ -658,33 +705,88 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         return;
       }
 
-      // Free browser voice fallback (for live Preview only when Gemini TTS quota is reached)
+      // Free browser voice fallback — deep male voice & waits until full sentence finishes!
       if (
         useBrowserVoiceRef.current &&
         typeof window !== 'undefined' &&
         'speechSynthesis' in window
       ) {
         const text = getSpokenScript(sceneId);
-        if (!text) return;
+        if (!text) {
+          st.voiceEndedAt = performance.now() / 1000;
+          return;
+        }
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = voiceLang === 'en' ? 'en-IN' : 'hi-IN';
-        utter.rate = voiceVibe === 'hype' ? 1.0 : 0.91;
-        utter.pitch = voiceVibe === 'aesthetic' || voiceVibe === 'storyteller' ? 0.96 : 1.0;
+
         const voices = window.speechSynthesis.getVoices();
-        const preferred =
+        const isFemale = (v: SpeechSynthesisVoice) =>
+          /swara|lekha|neerja|heera|kalpana|veena|aditi|raveena|ananya|zira|samantha|victoria|female|woman|girl|karen|moira|tessa/i.test(
+            v.name
+          );
+        const isMale = (v: SpeechSynthesisVoice) =>
+          /madhur|prabhat|hemant|rishi|ravi|mohit|arjun|dev|aaron|daniel|alex|david|mark|matthew|guy|google uk english male|male|man|boy/i.test(
+            v.name
+          );
+        const langMatch = (v: SpeechSynthesisVoice) =>
           voiceLang === 'en'
-            ? voices.find((v) => /neerja|heera|google.*india|en-in/i.test(`${v.name} ${v.lang}`)) ||
-              voices.find((v) => v.lang.toLowerCase().startsWith('en'))
-            : voices.find((v) =>
-                /swara|google\s*हिन्दी|google\s*hindi|lekha|neerja|heera/i.test(v.name)
-              ) ||
-              voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
-              voices.find((v) => v.lang.toLowerCase().includes('in'));
+            ? /en-in|en_in/i.test(v.lang)
+            : /^hi/i.test(v.lang) || /hi-in|hi_in/i.test(v.lang);
+
+        const preferred =
+          voices.find((v) => langMatch(v) && isMale(v) && !isFemale(v)) ||
+          voices.find((v) => langMatch(v) && !isFemale(v)) ||
+          voices.find((v) => v.lang.toLowerCase().includes('in') && isMale(v) && !isFemale(v)) ||
+          voices.find((v) => v.lang.toLowerCase().includes('in') && !isFemale(v)) ||
+          voices.find((v) => langMatch(v)) ||
+          voices.find((v) => isMale(v) && !isFemale(v));
+
         if (preferred) utter.voice = preferred;
-        utter.onstart = () => musicCtrlRef.current?.setDucking(true);
-        utter.onend = () => musicCtrlRef.current?.setDucking(false);
-        utter.onerror = () => musicCtrlRef.current?.setDucking(false);
-        window.speechSynthesis.speak(utter);
+        const pickedFemale = preferred ? isFemale(preferred) : false;
+        // Deep masculine pitch tuning (extra lower pitch if OS only exposes a neutral/female Hindi voice)
+        utter.pitch = pickedFemale
+          ? 0.58
+          : voiceVibe === 'hype'
+            ? 0.8
+            : voiceVibe === 'aesthetic' || voiceVibe === 'storyteller'
+              ? 0.72
+              : 0.75;
+        utter.rate = voiceVibe === 'hype' ? 0.98 : 0.91;
+
+        st.voiceActive = true;
+        activeUtterRef.current = utter;
+
+        utter.onstart = () => {
+          if (activeUtterRef.current === utter) {
+            st.voiceActive = true;
+            st.voiceStartedAt = performance.now() / 1000;
+            musicCtrlRef.current?.setDucking(true);
+          }
+        };
+        utter.onend = () => {
+          if (activeUtterRef.current === utter) {
+            st.voiceActive = false;
+            st.voiceEndedAt = performance.now() / 1000;
+            activeUtterRef.current = null;
+          }
+          musicCtrlRef.current?.setDucking(false);
+        };
+        utter.onerror = () => {
+          if (activeUtterRef.current === utter) {
+            st.voiceActive = false;
+            st.voiceEndedAt = performance.now() / 1000;
+            activeUtterRef.current = null;
+          }
+          musicCtrlRef.current?.setDucking(false);
+        };
+
+        // Small 80ms gap after cancel() prevents Android/Chrome from clipping or skipping the new utterance
+        speakTimerRef.current = window.setTimeout(() => {
+          speakTimerRef.current = null;
+          if (playbackStateRef.current.playing && activeUtterRef.current === utter) {
+            window.speechSynthesis.speak(utter);
+          }
+        }, 80);
         return;
       }
 
@@ -716,12 +818,11 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         const voicesReady = await generateMissingVoices();
         if (!voicesReady) {
           if (!record) {
-            // Keep honest amber error banner visible, AND auto-play with device voice so Preview never dead-ends!
             useBrowserVoiceRef.current = true;
             onToast(
               isHi
-                ? 'AI वॉइस उपलब्ध नहीं — फ़्री डिवाइस वॉइस + म्यूज़िक के साथ प्रीव्यू चल रहा है!'
-                : 'AI voice unavailable — playing live Preview with device voice + music!'
+                ? 'AI वॉइस उपलब्ध नहीं — डीप डिवाइस वॉइस + म्यूज़िक के साथ प्रीव्यू चल रहा है!'
+                : 'AI voice unavailable — playing live Preview with deep device voice + music!'
             );
           } else {
             return;
@@ -797,6 +898,9 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       sceneStartTime: now,
       totalStartTime: now,
       totalDuration: totDur,
+      voiceActive: false,
+      voiceEndedAt: null,
+      voiceStartedAt: now,
     };
     setActiveSceneIndex(0);
     setPlaybackProgress(0);
@@ -815,10 +919,43 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       const sceneElapsed = tNow - st.sceneStartTime;
       const globalElapsed = tNow - st.totalStartTime;
 
-      if (sceneElapsed >= curDur) {
+      const hasVoiceForScene =
+        useBrowserVoiceRef.current || Boolean(audioBuffersRef.current[curScene.id]);
+      const pauseAfterVoice = 0.55;
+      let shouldAdvance = false;
+
+      if (hasVoiceForScene) {
+        // Fallback detector in case a mobile browser forgets to fire speechSynthesis.onend
+        if (
+          useBrowserVoiceRef.current &&
+          speakTimerRef.current === null &&
+          sceneElapsed > 2.2 &&
+          st.voiceEndedAt === null &&
+          typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          !window.speechSynthesis.speaking &&
+          !window.speechSynthesis.pending
+        ) {
+          st.voiceActive = false;
+          st.voiceEndedAt = tNow;
+        }
+
+        if (st.voiceEndedAt !== null) {
+          shouldAdvance = tNow - st.voiceEndedAt >= pauseAfterVoice;
+        } else {
+          // Generous safety cap so playback never hangs forever if OS drops audio callback
+          shouldAdvance = sceneElapsed >= Math.max(curDur + 12, 28);
+        }
+      } else {
+        shouldAdvance = sceneElapsed >= curDur;
+      }
+
+      if (shouldAdvance) {
         if (st.sceneIndex < sceneList.length - 1) {
           st.sceneIndex += 1;
           st.sceneStartTime = tNow;
+          st.voiceActive = false;
+          st.voiceEndedAt = null;
           setActiveSceneIndex(st.sceneIndex);
           musicCtrlRef.current?.playWhoosh();
           playSceneVoice(sceneList[st.sceneIndex].id, ctx, destNodeRef.current);
@@ -830,11 +967,13 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
           return;
         }
       } else {
-        drawFrame(st.sceneIndex, sceneElapsed, curDur, globalElapsed);
+        // Clamp visual progress smoothly at 98% while waiting for the final spoken word
+        const visualDur = sceneElapsed >= curDur ? sceneElapsed / 0.98 : curDur;
+        drawFrame(st.sceneIndex, sceneElapsed, visualDur, globalElapsed);
       }
 
-      setElapsedSec(Math.min(st.totalDuration, globalElapsed));
-      setPlaybackProgress(Math.min(1, globalElapsed / Math.max(0.1, st.totalDuration)));
+      setElapsedSec(globalElapsed);
+      setPlaybackProgress(Math.min(0.99, globalElapsed / Math.max(0.1, st.totalDuration)));
       rafRef.current = requestAnimationFrame(loop);
     };
 
