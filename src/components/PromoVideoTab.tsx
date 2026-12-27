@@ -29,6 +29,11 @@ import {
   renderViralReelFrame,
   type ReelThemeId,
 } from '../utils/reelRenderer';
+import reelAppealImg from '../assets/images/reel_appeal_photo_1798359690100.jpg';
+import reelEmailImg from '../assets/images/reel_email_photo_1798359690578.jpg';
+import reelRestoredImg from '../assets/images/reel_restored_photo_1798359692477.jpg';
+import reelSuspendedImg from '../assets/images/reel_suspended_photo_1798359690105.jpg';
+import reelWarningImg from '../assets/images/reel_warning_photo_1798359691732.jpg';
 
 interface PromoVideoTabProps {
   language: Language;
@@ -188,6 +193,11 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       travel: COVER_OPTIONS[0].image || '',
       lifestyle: COVER_OPTIONS[1].image || '',
       fashion: COVER_OPTIONS[2].image || '',
+      igSuspended: reelSuspendedImg,
+      igEmail: reelEmailImg,
+      igAppeal: reelAppealImg,
+      igWarning: reelWarningImg,
+      igRestored: reelRestoredImg,
     };
     Object.entries(map).forEach(([key, src]) => {
       if (!src) return;
