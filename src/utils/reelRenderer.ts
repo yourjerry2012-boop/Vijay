@@ -1,0 +1,802 @@
+import type { VideoScene, VideoTemplate } from '../data/videoTemplates';
+
+export type ReelThemeId = 'neon' | 'cinema' | 'cyber';
+
+export interface ReelTheme {
+  id: ReelThemeId;
+  labelHi: string;
+  labelEn: string;
+  bgTop: string;
+  bgMid: string;
+  bgBot: string;
+  accentA: string;
+  accentB: string;
+  pillText: string;
+  particleColor: string;
+  showGrid: boolean;
+}
+
+export const REEL_THEMES: ReelTheme[] = [
+  {
+    id: 'neon',
+    labelHi: 'नियॉन क्रिएटर',
+    labelEn: 'Neon Creator',
+    bgTop: '#0b0714',
+    bgMid: '#1a0c2a',
+    bgBot: '#09090b',
+    accentA: '#ec4899',
+    accentB: '#9333ea',
+    pillText: '#ffffff',
+    particleColor: '#f472b6',
+    showGrid: false,
+  },
+  {
+    id: 'cinema',
+    labelHi: 'गोल्डन सिनेमा',
+    labelEn: 'Golden Cinema',
+    bgTop: '#160c07',
+    bgMid: '#24110b',
+    bgBot: '#0c0908',
+    accentA: '#f59e0b',
+    accentB: '#f43f5e',
+    pillText: '#09090b',
+    particleColor: '#fbbf24',
+    showGrid: false,
+  },
+  {
+    id: 'cyber',
+    labelHi: 'साइबर इलेक्ट्रिक',
+    labelEn: 'Cyber Electric',
+    bgTop: '#040a14',
+    bgMid: '#0b162c',
+    bgBot: '#05080f',
+    accentA: '#06b6d4',
+    accentB: '#8b5cf6',
+    pillText: '#04121a',
+    particleColor: '#22d3ee',
+    showGrid: true,
+  },
+];
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(236, 72, 153, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function easeOutBack(x: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Deterministic floating bokeh orbs so animation is silky smooth every frame
+const PARTICLES = Array.from({ length: 24 }, (_, i) => ({
+  x: ((i * 37) % 100) / 100,
+  y: ((i * 53) % 100) / 100,
+  r: 3 + (i % 5) * 3.2,
+  speed: 0.03 + (i % 6) * 0.014,
+  drift: (i % 2 === 0 ? 1 : -1) * (0.012 + (i % 3) * 0.008),
+  phase: i * 1.3,
+}));
+
+export interface RenderReelParams {
+  ctx: CanvasRenderingContext2D;
+  W: number;
+  H: number;
+  template: VideoTemplate;
+  scene: VideoScene;
+  sceneIdx: number;
+  sceneCount: number;
+  sceneElapsed: number;
+  sceneDur: number;
+  globalTime: number;
+  voiceLang: 'hi' | 'en';
+  scriptText: string;
+  images: Record<string, HTMLImageElement>;
+  isPlaying: boolean;
+  bpm: number;
+  themeId: ReelThemeId;
+}
+
+export function renderViralReelFrame({
+  ctx,
+  W,
+  H,
+  template,
+  scene,
+  sceneIdx,
+  sceneCount,
+  sceneElapsed,
+  sceneDur,
+  globalTime,
+  voiceLang,
+  scriptText,
+  images,
+  isPlaying,
+  bpm,
+  themeId,
+}: RenderReelParams) {
+  const theme = REEL_THEMES.find((th) => th.id === themeId) ?? REEL_THEMES[0];
+  const accA = themeId === 'neon' ? template.accent[0] : theme.accentA;
+  const accB = themeId === 'neon' ? template.accent[1] : theme.accentB;
+  const portrait = H > W;
+  const pad = portrait ? 48 : 64;
+  const t = Math.min(1, Math.max(0, sceneElapsed / Math.max(0.1, sceneDur)));
+
+  // Beat pulse synced to BPM for lively music-video feel
+  const beatPhase = (globalTime * (bpm / 60)) % 1;
+  const beatPulse = isPlaying ? Math.pow(1 - beatPhase, 3) : 0.12;
+
+  // Punchy entry curve (bouncy pop-in, like CapCut reels)
+  const enterP = Math.min(1, sceneElapsed / 0.42);
+  const popScale = 0.88 + 0.12 * easeOutBack(enterP);
+  const exitAlpha = Math.min(1, (sceneDur - sceneElapsed) / 0.25);
+  const contentAlpha = Math.max(0, Math.min(Math.min(1, sceneElapsed / 0.18), exitAlpha));
+
+  // 1. Base rich gradient background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, theme.bgTop);
+  bg.addColorStop(0.5, theme.bgMid);
+  bg.addColorStop(1, theme.bgBot);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Full-bleed Ken Burns photo on EVERY scene (cycles images cleanly!)
+  const bgKeys = ['hero', 'travel', 'lifestyle', 'fashion'];
+  const bgImg = images[bgKeys[sceneIdx % bgKeys.length]] || images.hero;
+  if (bgImg) {
+    ctx.save();
+    ctx.globalAlpha = 0.34 + beatPulse * 0.06;
+    const zoom = 1.06 + t * 0.11 + beatPulse * 0.02;
+    const panX = Math.sin(t * Math.PI + sceneIdx) * 18;
+    const imgAspect = bgImg.width / bgImg.height;
+    const boxAspect = W / H;
+    let dw = W * zoom;
+    let dh = H * zoom;
+    if (imgAspect > boxAspect) dw = dh * imgAspect;
+    else dh = dw / imgAspect;
+    ctx.drawImage(bgImg, (W - dw) / 2 + panX, (H - dh) / 2, dw, dh);
+    ctx.restore();
+  }
+
+  // 3. Dramatic color wash + radial beat-glow blobs
+  const g1x = W * (0.2 + 0.12 * Math.sin(globalTime * 0.7 + sceneIdx));
+  const g1y = H * (0.24 + 0.08 * Math.cos(globalTime * 0.55));
+  const rg1 = ctx.createRadialGradient(g1x, g1y, 10, g1x, g1y, W * (0.72 + beatPulse * 0.12));
+  rg1.addColorStop(0, hexToRgba(accA, 0.36 + beatPulse * 0.14));
+  rg1.addColorStop(1, hexToRgba(accA, 0));
+  ctx.fillStyle = rg1;
+  ctx.fillRect(0, 0, W, H);
+
+  const g2x = W * (0.82 - 0.12 * Math.sin(globalTime * 0.5 + sceneIdx));
+  const g2y = H * (0.74 + 0.08 * Math.cos(globalTime * 0.6));
+  const rg2 = ctx.createRadialGradient(g2x, g2y, 10, g2x, g2y, W * (0.7 + beatPulse * 0.1));
+  rg2.addColorStop(0, hexToRgba(accB, 0.38 + beatPulse * 0.12));
+  rg2.addColorStop(1, hexToRgba(accB, 0));
+  ctx.fillStyle = rg2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Dark vignette scrim for razor-sharp white typography
+  const scrim = ctx.createLinearGradient(0, 0, 0, H);
+  scrim.addColorStop(0, 'rgba(5,5,9,0.7)');
+  scrim.addColorStop(0.45, 'rgba(5,5,9,0.42)');
+  scrim.addColorStop(0.82, 'rgba(5,5,9,0.76)');
+  scrim.addColorStop(1, 'rgba(5,5,9,0.92)');
+  ctx.fillStyle = scrim;
+  ctx.fillRect(0, 0, W, H);
+
+  // Optional Cyber neon motion grid on lower half
+  if (theme.showGrid) {
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(accA, 0.18);
+    ctx.lineWidth = 1.2;
+    const gridOffset = (globalTime * 48) % 60;
+    const horizon = H * 0.58;
+    for (let y = horizon; y < H; y += 44) {
+      const yy = y + gridOffset * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(0, yy);
+      ctx.lineTo(W, yy);
+      ctx.stroke();
+    }
+    for (let i = -6; i <= 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + i * 32, horizon);
+      ctx.lineTo(W / 2 + i * 160, H);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 4. Floating Bokeh / Light Sparks
+  ctx.save();
+  PARTICLES.forEach((p) => {
+    const py = ((p.y - globalTime * p.speed) % 1 + 1) % 1;
+    const px = ((p.x + Math.sin(globalTime * 0.8 + p.phase) * p.drift) % 1 + 1) % 1;
+    const alpha = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(globalTime * 2.2 + p.phase)) + beatPulse * 0.15;
+    ctx.fillStyle = hexToRgba(theme.particleColor, Math.min(0.8, alpha));
+    ctx.beginPath();
+    ctx.arc(px * W, py * H, p.r * (1 + beatPulse * 0.22), 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+
+  // 5. Top Story-Style Progress Bars
+  const segGap = 8;
+  const segTotalW = W - pad * 2;
+  const segW = (segTotalW - segGap * (sceneCount - 1)) / sceneCount;
+  const segY = portrait ? 42 : 28;
+  for (let i = 0; i < sceneCount; i++) {
+    const sx = pad + i * (segW + segGap);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    drawRoundedRect(ctx, sx, segY, segW, 6, 3);
+    ctx.fill();
+    if (i < sceneIdx || (i === sceneIdx && t > 0)) {
+      const fillW = i < sceneIdx ? segW : segW * t;
+      const pg = ctx.createLinearGradient(sx, segY, sx + segW, segY);
+      pg.addColorStop(0, accA);
+      pg.addColorStop(1, accB);
+      ctx.fillStyle = pg;
+      drawRoundedRect(ctx, sx, segY, Math.max(4, fillW), 6, 3);
+      ctx.fill();
+    }
+  }
+
+  // 6. Top Brand Header + Animated Step Pill
+  const brandY = segY + 34;
+  const brandImg = images.brand;
+  if (brandImg) {
+    ctx.save();
+    drawRoundedRect(ctx, pad, brandY - 4, 42, 42, 12);
+    ctx.clip();
+    ctx.drawImage(brandImg, pad, brandY - 4, 42, 42);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 22px "Outfit", "Noto Sans Devanagari", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('InstaBoost Pro', pad + (brandImg ? 54 : 0), brandY + 24);
+
+  // Glowing step pill on right
+  const stepLabel = `${scene.step} / ${String(sceneCount).padStart(2, '0')}`;
+  ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+  const pillW = 92;
+  ctx.fillStyle = hexToRgba(accA, 0.22);
+  drawRoundedRect(ctx, W - pad - pillW, brandY - 2, pillW, 36, 18);
+  ctx.fill();
+  ctx.strokeStyle = hexToRgba(accA, 0.65);
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText(stepLabel, W - pad - pillW / 2, brandY + 22);
+
+  // 7. Kinetic Scene Content (Title + Visual Hero Centerpiece)
+  const titleText = voiceLang === 'hi' ? scene.titleHi : scene.titleEn;
+  const bullets = voiceLang === 'hi' ? scene.bulletsHi : scene.bulletsEn;
+
+  ctx.save();
+  ctx.globalAlpha = contentAlpha;
+
+  if (portrait) {
+    // PORTRAIT 9:16 VIRAL REEL LAYOUT:
+    // Center-aligned big kinetic headline + bold glowing feature showcase + animated karaoke captions!
+    const centerX = W / 2;
+
+    // Kicker badge
+    ctx.save();
+    ctx.translate(centerX, 185);
+    ctx.scale(popScale, popScale);
+    ctx.font = '700 20px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+    const kickW = Math.min(W - pad * 2, ctx.measureText(scene.kicker.toUpperCase()).width + 44);
+    const kg = ctx.createLinearGradient(-kickW / 2, 0, kickW / 2, 0);
+    kg.addColorStop(0, accA);
+    kg.addColorStop(1, accB);
+    ctx.fillStyle = kg;
+    drawRoundedRect(ctx, -kickW / 2, -22, kickW, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = theme.pillText;
+    ctx.textAlign = 'center';
+    ctx.fillText(scene.kicker.toUpperCase(), 0, 6);
+    ctx.restore();
+
+    // MASSIVE Bold Headline with soft shadow glow
+    ctx.save();
+    ctx.translate(centerX, 275);
+    ctx.scale(popScale, popScale);
+    ctx.textAlign = 'center';
+    ctx.font = '800 58px "Outfit", "Noto Sans Devanagari", sans-serif';
+    ctx.shadowColor = hexToRgba(accA, 0.55);
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#ffffff';
+    const titleLines = wrapTextLines(ctx, titleText, W - pad * 2).slice(0, 2);
+    titleLines.forEach((ln, idx) => {
+      ctx.fillText(ln, 0, idx * 68);
+    });
+    ctx.restore();
+
+    // Centerpiece Floating Showcase Card with Beat-Reactive Glow Ring
+    const cardW = W - pad * 2;
+    const cardH = 385;
+    const cardX = pad;
+    const cardY = titleLines.length > 1 ? 425 : 380;
+    const floatY = Math.sin(globalTime * 2.1) * 7;
+
+    // Beat halo behind card
+    ctx.save();
+    ctx.shadowColor = hexToRgba(accA, 0.55 + beatPulse * 0.35);
+    ctx.shadowBlur = 42 + beatPulse * 28;
+    ctx.fillStyle = 'rgba(14, 14, 22, 0.82)';
+    drawRoundedRect(ctx, cardX, cardY + floatY, cardW, cardH, 32);
+    ctx.fill();
+    ctx.restore();
+
+    // Gradient glass border
+    const borderG = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+    borderG.addColorStop(0, hexToRgba(accA, 0.85));
+    borderG.addColorStop(1, hexToRgba(accB, 0.85));
+    ctx.strokeStyle = borderG;
+    ctx.lineWidth = 2.5;
+    drawRoundedRect(ctx, cardX, cardY + floatY, cardW, cardH, 32);
+    ctx.stroke();
+
+    drawCenterShowcase(
+      ctx,
+      cardX,
+      cardY + floatY,
+      cardW,
+      cardH,
+      scene,
+      bullets,
+      titleText,
+      images,
+      accA,
+      accB,
+      globalTime,
+      t,
+      beatPulse
+    );
+  } else {
+    // LANDSCAPE 16:9 CINEMATIC LAYOUT
+    const leftW = W * 0.48;
+    ctx.textAlign = 'left';
+    ctx.save();
+    ctx.translate(pad, 155);
+    ctx.scale(popScale, popScale);
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    const kg = ctx.createLinearGradient(0, 0, 220, 0);
+    kg.addColorStop(0, accA);
+    kg.addColorStop(1, accB);
+    ctx.fillStyle = kg;
+    ctx.fillText(scene.kicker.toUpperCase(), 0, 0);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = hexToRgba(accA, 0.45);
+    ctx.shadowBlur = 18;
+    ctx.font = '800 50px "Outfit", "Noto Sans Devanagari", sans-serif';
+    const titleLines = wrapTextLines(ctx, titleText, leftW).slice(0, 2);
+    let cy = 62;
+    titleLines.forEach((ln) => {
+      ctx.fillText(ln, 0, cy);
+      cy += 60;
+    });
+    ctx.shadowBlur = 0;
+
+    cy += 16;
+    ctx.font = '600 22px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+    bullets.slice(0, 3).forEach((b, i) => {
+      const ba = Math.max(0, Math.min(1, (sceneElapsed - i * 0.28) / 0.35));
+      ctx.save();
+      ctx.globalAlpha = contentAlpha * (0.25 + 0.75 * ba);
+      ctx.fillStyle = accA;
+      ctx.beginPath();
+      ctx.arc(10, cy - 8, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f4f4f5';
+      ctx.fillText(b, 28, cy);
+      ctx.restore();
+      cy += 44;
+    });
+    ctx.restore();
+
+    const cardX = W * 0.54;
+    const cardY = 128 + Math.sin(globalTime * 2.1) * 6;
+    const cardW = W - pad - cardX;
+    const cardH = 385;
+    ctx.save();
+    ctx.shadowColor = hexToRgba(accA, 0.45 + beatPulse * 0.3);
+    ctx.shadowBlur = 36 + beatPulse * 20;
+    ctx.fillStyle = 'rgba(14, 14, 22, 0.82)';
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = hexToRgba(accA, 0.72);
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.stroke();
+
+    drawCenterShowcase(
+      ctx,
+      cardX,
+      cardY,
+      cardW,
+      cardH,
+      scene,
+      bullets,
+      titleText,
+      images,
+      accA,
+      accB,
+      globalTime,
+      t,
+      beatPulse
+    );
+  }
+
+  ctx.restore();
+
+  // 8. VIRAL KARAOKE WORD-BY-WORD CAPTIONS (CapCut / Creator style!)
+  drawKaraokeCaptions(
+    ctx,
+    scriptText,
+    W,
+    H,
+    pad,
+    portrait,
+    t,
+    accA,
+    accB,
+    theme.pillText
+  );
+
+  // 9. Beat-Reactive Symmetric Bottom Audio Equalizer
+  const barCount = portrait ? 30 : 48;
+  const barAreaW = W - pad * 2;
+  const barStep = barAreaW / barCount;
+  const barBaseY = H - (portrait ? 48 : 24);
+  for (let i = 0; i < barCount; i++) {
+    const centerDist = Math.abs(i - (barCount - 1) / 2) / (barCount / 2);
+    const wave = isPlaying
+      ? 0.25 + 0.75 * Math.abs(Math.sin(globalTime * 7.2 + i * 0.55)) * (1 - centerDist * 0.4)
+      : 0.2;
+    const bh = 6 + (wave + beatPulse * 0.45) * 26;
+    const bgBar = ctx.createLinearGradient(0, barBaseY - bh, 0, barBaseY);
+    bgBar.addColorStop(0, accA);
+    bgBar.addColorStop(1, accB);
+    ctx.fillStyle = bgBar;
+    drawRoundedRect(ctx, pad + i * barStep + 2, barBaseY - bh, Math.max(3, barStep - 5), bh, 4);
+    ctx.fill();
+  }
+
+  // 10. Crisp Camera Flash Transition on first 0.24s of every scene cut!
+  if (sceneElapsed < 0.24 && isPlaying) {
+    const flashAlpha = (1 - sceneElapsed / 0.24) * 0.34;
+    ctx.fillStyle = hexToRgba(accA, flashAlpha);
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function drawCenterShowcase(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  scene: VideoScene,
+  bullets: string[],
+  titleText: string,
+  images: Record<string, HTMLImageElement>,
+  accA: string,
+  accB: string,
+  globalTime: number,
+  t: number,
+  beatPulse: number
+) {
+  if (scene.visual === 'reels') {
+    const imgs = [images.travel, images.lifestyle, images.fashion];
+    const gap = 16;
+    const rw = (w - 48 - gap * 2) / 3;
+    const rh = h - 56;
+    imgs.forEach((im, i) => {
+      const rx = x + 24 + i * (rw + gap);
+      const lift = Math.sin(globalTime * 2.8 + i * 1.2) * 8;
+      const ry = y + 28 + lift;
+      ctx.save();
+      drawRoundedRect(ctx, rx, ry, rw, rh, 20);
+      ctx.clip();
+      if (im) ctx.drawImage(im, rx, ry, rw, rh);
+      else {
+        const g = ctx.createLinearGradient(rx, ry, rx, ry + rh);
+        g.addColorStop(0, accA);
+        g.addColorStop(1, accB);
+        ctx.fillStyle = g;
+        ctx.fillRect(rx, ry, rw, rh);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.restore();
+
+      const pr = 22 + beatPulse * 5;
+      ctx.fillStyle = hexToRgba(accA, 0.88);
+      ctx.beginPath();
+      ctx.arc(rx + rw / 2, ry + rh / 2, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(rx + rw / 2 - 5, ry + rh / 2 - 9);
+      ctx.lineTo(rx + rw / 2 + 10, ry + rh / 2);
+      ctx.lineTo(rx + rw / 2 - 5, ry + rh / 2 + 9);
+      ctx.closePath();
+      ctx.fill();
+    });
+    return;
+  }
+
+  if (scene.visual === 'myth') {
+    ctx.textAlign = 'left';
+    const items = [
+      { tag: '✕  MYTH', bg: 'rgba(244,63,94,0.2)', fg: '#fda4af', txt: bullets[0] || titleText },
+      { tag: '✓  FACT', bg: 'rgba(16,185,129,0.2)', fg: '#6ee7b7', txt: bullets[1] || bullets[0] || '' },
+    ];
+    items.forEach((it, i) => {
+      const ry = y + 36 + i * 164;
+      ctx.fillStyle = it.bg;
+      drawRoundedRect(ctx, x + 28, ry, w - 56, 140, 22);
+      ctx.fill();
+      ctx.fillStyle = it.fg;
+      ctx.font = '800 19px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(it.tag, x + 50, ry + 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 25px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
+      wrapTextLines(ctx, it.txt, w - 104)
+        .slice(0, 2)
+        .forEach((ln, li) => ctx.fillText(ln, x + 50, ry + 84 + li * 34));
+    });
+    return;
+  }
+
+  if (scene.visual === 'tracker') {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('LIVE ORGANIC GROWTH', x + 32, y + 52);
+
+    const num = Math.round(1240 + 890 * Math.min(1, t * 1.25));
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 50px "Outfit", sans-serif';
+    ctx.fillText(num.toLocaleString(), x + 32, y + 108);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`+${num - 1240} ↑`, x + 204, y + 102);
+
+    const gx = x + 32;
+    const gy = y + 148;
+    const gw = w - 64;
+    const gh = 190;
+    const pts = [0.82, 0.72, 0.58, 0.5, 0.34, 0.22, 0.08];
+    const prog = Math.min(1, t * 1.35);
+    const maxI = (pts.length - 1) * prog;
+    const lx = gx + (gw / (pts.length - 1)) * maxI;
+    const p0 = pts[Math.floor(maxI)];
+    const p1 = pts[Math.min(pts.length - 1, Math.floor(maxI) + 1)];
+    const ly = gy + gh * (p0 + (p1 - p0) * (maxI - Math.floor(maxI)));
+
+    const fillG = ctx.createLinearGradient(0, gy, 0, gy + gh);
+    fillG.addColorStop(0, hexToRgba(accA, 0.48));
+    fillG.addColorStop(1, hexToRgba(accB, 0));
+    ctx.beginPath();
+    ctx.moveTo(gx, gy + gh);
+    for (let i = 0; i <= Math.floor(maxI); i++) {
+      ctx.lineTo(gx + (gw / (pts.length - 1)) * i, gy + gh * pts[i]);
+    }
+    ctx.lineTo(lx, ly);
+    ctx.lineTo(lx, gy + gh);
+    ctx.closePath();
+    ctx.fillStyle = fillG;
+    ctx.fill();
+
+    const lineG = ctx.createLinearGradient(gx, 0, gx + gw, 0);
+    lineG.addColorStop(0, accA);
+    lineG.addColorStop(1, accB);
+    ctx.strokeStyle = lineG;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= Math.floor(maxI); i++) {
+      const px = gx + (gw / (pts.length - 1)) * i;
+      const py = gy + gh * pts[i];
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(lx, ly);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = accA;
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 9 + beatPulse * 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    return;
+  }
+
+  // Default / Hero / Hook / Tip / Checklist / CTA / Profiles / Safety / Captions
+  // Big vibrant bullet showcase with pulsing accent icons
+  ctx.textAlign = 'left';
+  if (scene.visual === 'hero' && images.brand) {
+    ctx.save();
+    const iconS = 110 + beatPulse * 8;
+    drawRoundedRect(ctx, x + w / 2 - iconS / 2, y + 42, iconS, iconS, 28);
+    ctx.clip();
+    ctx.drawImage(images.brand, x + w / 2 - iconS / 2, y + 42, iconS, iconS);
+    ctx.restore();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 36px "Outfit", sans-serif';
+    ctx.fillText('InstaBoost Pro', x + w / 2, y + 206);
+    ctx.fillStyle = '#f4f4f5';
+    ctx.font = '600 22px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(scene.cardHighlight || '100% Free · Organic · Safe', x + w / 2, y + 250);
+    const pillG = ctx.createLinearGradient(x + w / 2 - 140, 0, x + w / 2 + 140, 0);
+    pillG.addColorStop(0, accA);
+    pillG.addColorStop(1, accB);
+    ctx.fillStyle = pillG;
+    drawRoundedRect(ctx, x + w / 2 - 140, y + 286, 280, 52, 26);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('GROW GENUINELY', x + w / 2, y + 320);
+    return;
+  }
+
+  // Animated 3-point neon action cards (super punchy & readable on mobile Reels!)
+  const rows = bullets.slice(0, 3);
+  rows.forEach((b, i) => {
+    const ry = y + 38 + i * 108;
+    const rowDelay = i * 0.2;
+    const rowAlpha = Math.max(0, Math.min(1, (t * 6 - rowDelay)));
+    ctx.save();
+    ctx.globalAlpha = 0.2 + 0.8 * rowAlpha;
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    drawRoundedRect(ctx, x + 26, ry, w - 52, 88, 20);
+    ctx.fill();
+
+    const badgeG = ctx.createLinearGradient(x + 44, ry + 18, x + 94, ry + 68);
+    badgeG.addColorStop(0, accA);
+    badgeG.addColorStop(1, accB);
+    ctx.fillStyle = badgeG;
+    drawRoundedRect(ctx, x + 44, ry + 19, 50, 50, 15);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 22px "Outfit", sans-serif';
+    ctx.fillText(scene.visual === 'cta' ? '★' : `0${i + 1}`, x + 69, ry + 52);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 23px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
+    const shortB = b.length > 32 ? `${b.slice(0, 31)}…` : b;
+    ctx.fillText(shortB, x + 112, ry + 52);
+    ctx.restore();
+  });
+}
+
+function drawKaraokeCaptions(
+  ctx: CanvasRenderingContext2D,
+  scriptText: string,
+  W: number,
+  H: number,
+  pad: number,
+  portrait: boolean,
+  progress: number,
+  accA: string,
+  accB: string,
+  pillText: string
+) {
+  const words = scriptText.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return;
+
+  // Show a punchy sliding chunk of words (CapCut / Alex Hormozi viral Reel style!)
+  const wordsPerPage = portrait ? 5 : 8;
+  const activeWordIdx = Math.min(
+    words.length - 1,
+    Math.floor(progress * words.length)
+  );
+  const pageStart = Math.floor(activeWordIdx / wordsPerPage) * wordsPerPage;
+  const pageWords = words.slice(pageStart, pageStart + wordsPerPage);
+  const localActive = activeWordIdx - pageStart;
+
+  const boxH = portrait ? 132 : 90;
+  const boxY = H - boxH - (portrait ? 112 : 68);
+  ctx.fillStyle = 'rgba(5,5,9,0.72)';
+  drawRoundedRect(ctx, pad, boxY, W - pad * 2, boxH, 24);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const fontSize = portrait ? 30 : 26;
+  ctx.font = `800 ${fontSize}px "Noto Sans Devanagari", "Outfit", sans-serif`;
+  ctx.textBaseline = 'middle';
+
+  const maxW = W - pad * 2 - 44;
+  const spaceW = ctx.measureText(' ').width + 10;
+  const wordWidths = pageWords.map((wd) => ctx.measureText(wd).width);
+  const totalW =
+    wordWidths.reduce((a, b) => a + b, 0) + Math.max(0, pageWords.length - 1) * spaceW;
+
+  // Scale down gently if a chunk is wider than box
+  const fitScale = totalW > maxW ? maxW / totalW : 1;
+  ctx.save();
+  ctx.translate(W / 2, boxY + boxH / 2);
+  ctx.scale(fitScale, fitScale);
+
+  let curX = -totalW / 2;
+  pageWords.forEach((wd, idx) => {
+    const ww = wordWidths[idx];
+    const isActive = idx === localActive;
+    if (isActive) {
+      const pg = ctx.createLinearGradient(curX - 10, -24, curX + ww + 10, 24);
+      pg.addColorStop(0, accA);
+      pg.addColorStop(1, accB);
+      ctx.fillStyle = pg;
+      drawRoundedRect(ctx, curX - 10, -fontSize * 0.85, ww + 20, fontSize * 1.7, 14);
+      ctx.fill();
+      ctx.fillStyle = pillText;
+    } else {
+      ctx.fillStyle = idx < localActive ? '#ffffff' : 'rgba(255,255,255,0.62)';
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText(wd, curX, 2);
+    curX += ww + spaceW;
+  });
+
+  ctx.restore();
+  ctx.textBaseline = 'alphabetic';
+}

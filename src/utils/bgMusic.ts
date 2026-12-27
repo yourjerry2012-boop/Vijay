@@ -5,6 +5,7 @@ export interface MusicController {
   stop: () => void;
   setVolume: (vol: number) => void;
   setDucking: (ducked: boolean) => void;
+  playWhoosh: () => void;
   outputNode: GainNode;
 }
 
@@ -16,12 +17,13 @@ const MOOD_PRESETS: Record<
     bass: number[];
     filterFreq: number;
     kickGain: number;
+    clapGain: number;
     hatGain: number;
     arpActive: boolean;
   }
 > = {
   lofi: {
-    bpm: 84,
+    bpm: 86,
     // Am9 - Fmaj9 - Cmaj9 - G6
     chords: [
       [220.0, 261.63, 329.63, 392.0],
@@ -30,14 +32,15 @@ const MOOD_PRESETS: Record<
       [196.0, 246.94, 293.66, 329.63],
     ],
     bass: [110.0, 87.31, 130.81, 98.0],
-    filterFreq: 950,
-    kickGain: 0.22,
-    hatGain: 0.035,
-    arpActive: false,
+    filterFreq: 1180,
+    kickGain: 0.28,
+    clapGain: 0.085,
+    hatGain: 0.048,
+    arpActive: true,
   },
   upbeat: {
-    bpm: 112,
-    // Em - C - G - D (bright Instagram creator progression)
+    bpm: 118,
+    // Em - C - G - D (energetic viral Instagram Reel progression)
     chords: [
       [164.81, 246.94, 293.66, 392.0],
       [130.81, 196.0, 246.94, 329.63],
@@ -45,13 +48,14 @@ const MOOD_PRESETS: Record<
       [146.83, 220.0, 293.66, 369.99],
     ],
     bass: [82.41, 65.41, 98.0, 73.42],
-    filterFreq: 1650,
-    kickGain: 0.28,
-    hatGain: 0.055,
+    filterFreq: 2150,
+    kickGain: 0.36,
+    clapGain: 0.13,
+    hatGain: 0.072,
     arpActive: true,
   },
   ambient: {
-    bpm: 68,
+    bpm: 72,
     // Fmaj7 - Em7 - Dm7 - Cmaj7
     chords: [
       [174.61, 220.0, 261.63, 329.63],
@@ -60,12 +64,17 @@ const MOOD_PRESETS: Record<
       [130.81, 164.81, 196.0, 246.94],
     ],
     bass: [87.31, 82.41, 73.42, 65.41],
-    filterFreq: 720,
-    kickGain: 0.0,
-    hatGain: 0.0,
+    filterFreq: 960,
+    kickGain: 0.09,
+    clapGain: 0.0,
+    hatGain: 0.022,
     arpActive: true,
   },
 };
+
+export function getMoodBpm(mood: MusicMood): number {
+  return MOOD_PRESETS[mood].bpm;
+}
 
 export function createBackgroundMusic(
   ctx: AudioContext,
@@ -79,7 +88,7 @@ export function createBackgroundMusic(
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.value = preset.filterFreq;
-  filter.Q.value = 0.7;
+  filter.Q.value = 0.9;
   filter.connect(masterGain);
 
   let targetVolume = initialVolume;
@@ -88,8 +97,8 @@ export function createBackgroundMusic(
   let timerId: number | null = null;
   let step = 0;
 
-  const applyGain = (time = ctx.currentTime, ramp = 0.22) => {
-    const effective = isDucked ? targetVolume * 0.22 : targetVolume;
+  const applyGain = (time = ctx.currentTime, ramp = 0.18) => {
+    const effective = isDucked ? targetVolume * 0.26 : targetVolume;
     masterGain.gain.cancelScheduledValues(time);
     masterGain.gain.setTargetAtTime(Math.max(0.0001, effective), time, ramp);
   };
@@ -98,12 +107,13 @@ export function createBackgroundMusic(
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      osc.type = mood === 'upbeat' && idx % 2 === 0 ? 'sawtooth' : idx % 2 === 0 ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(f, when);
-      osc.detune.setValueAtTime(idx % 2 === 0 ? -4 : 4, when);
+      osc.detune.setValueAtTime(idx % 2 === 0 ? -5 : 5, when);
+      const peak = osc.type === 'sawtooth' ? 0.04 : 0.08;
       g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(0.075, when + 0.22);
-      g.gain.setValueAtTime(0.06, when + duration - 0.35);
+      g.gain.linearRampToValueAtTime(peak, when + 0.14);
+      g.gain.setValueAtTime(peak * 0.78, when + Math.max(0.2, duration - 0.3));
       g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
       osc.connect(g);
       g.connect(filter);
@@ -112,13 +122,14 @@ export function createBackgroundMusic(
     });
   };
 
-  const playBass = (freq: number, when: number, duration: number) => {
+  const playBass = (freq: number, when: number, duration: number, accent = false) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, when);
+    osc.type = mood === 'upbeat' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(accent ? freq * 1.5 : freq, when);
+    const peak = mood === 'upbeat' ? 0.29 : 0.23;
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.linearRampToValueAtTime(0.22, when + 0.04);
+    g.gain.linearRampToValueAtTime(peak, when + 0.025);
     g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
     osc.connect(g);
     g.connect(filter);
@@ -131,19 +142,50 @@ export function createBackgroundMusic(
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(125, when);
-    osc.frequency.exponentialRampToValueAtTime(42, when + 0.14);
+    osc.frequency.setValueAtTime(148, when);
+    osc.frequency.exponentialRampToValueAtTime(38, when + 0.13);
     g.gain.setValueAtTime(preset.kickGain, when);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.24);
     osc.connect(g);
     g.connect(masterGain);
     osc.start(when);
-    osc.stop(when + 0.24);
+    osc.stop(when + 0.26);
   };
 
-  const playHat = (when: number) => {
+  const playClap = (when: number) => {
+    if (preset.clapGain <= 0) return;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.11);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const env = Math.pow(1 - i / bufferSize, 2.2);
+      // Slight double-burst for a snappy clap feel
+      const snap = i < bufferSize * 0.14 && i % 340 > 170 ? 0.6 : 1;
+      data[i] = (Math.random() * 2 - 1) * env * snap;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1750;
+    bp.Q.value = 1.4;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(preset.clapGain, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.11);
+
+    noise.connect(bp);
+    bp.connect(g);
+    g.connect(masterGain);
+    noise.start(when);
+    noise.stop(when + 0.12);
+  };
+
+  const playHat = (when: number, open = false) => {
     if (preset.hatGain <= 0) return;
-    const bufferSize = Math.floor(ctx.sampleRate * 0.045);
+    const dur = open ? 0.09 : 0.04;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
@@ -153,29 +195,77 @@ export function createBackgroundMusic(
     noise.buffer = buffer;
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = 6500;
+    hp.frequency.value = 7200;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(preset.hatGain, when);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
+    g.gain.setValueAtTime(open ? preset.hatGain * 0.85 : preset.hatGain, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     noise.connect(hp);
     hp.connect(g);
     g.connect(masterGain);
     noise.start(when);
-    noise.stop(when + 0.05);
+    noise.stop(when + dur + 0.01);
   };
 
   const playPluck = (freq: number, when: number) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = 'sine';
+    osc.type = mood === 'upbeat' ? 'triangle' : 'sine';
     osc.frequency.setValueAtTime(freq * 2, when);
+    const peak = mood === 'upbeat' ? 0.078 : 0.055;
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.linearRampToValueAtTime(0.055, when + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.42);
+    g.gain.linearRampToValueAtTime(peak, when + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.36);
     osc.connect(g);
     g.connect(filter);
     osc.start(when);
-    osc.stop(when + 0.45);
+    osc.stop(when + 0.4);
+  };
+
+  const playWhoosh = () => {
+    const now = ctx.currentTime;
+    // Soft bandpass noise whoosh for viral scene transitions
+    const dur = 0.28;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const env = Math.sin((i / bufferSize) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(340, now);
+    bp.frequency.exponentialRampToValueAtTime(2400, now + dur * 0.55);
+    bp.frequency.exponentialRampToValueAtTime(520, now + dur);
+    bp.Q.value = 1.6;
+
+    const wg = ctx.createGain();
+    wg.gain.setValueAtTime(0.0001, now);
+    wg.gain.linearRampToValueAtTime(0.32, now + dur * 0.45);
+    wg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    noise.connect(bp);
+    bp.connect(wg);
+    wg.connect(masterGain);
+    noise.start(now);
+    noise.stop(now + dur + 0.02);
+
+    // Subtle rising shimmer chime (880Hz -> 1320Hz)
+    const osc = ctx.createOscillator();
+    const cg = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(1320, now + 0.18);
+    cg.gain.setValueAtTime(0.0001, now);
+    cg.gain.linearRampToValueAtTime(0.09, now + 0.03);
+    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    osc.connect(cg);
+    cg.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.26);
   };
 
   const tick = () => {
@@ -188,16 +278,22 @@ export function createBackgroundMusic(
 
     if (subStep === 0) {
       playPadChord(preset.chords[barIdx], now, beatSec * 4.05);
-      playBass(preset.bass[barIdx], now, beatSec * 2.1);
+      playBass(preset.bass[barIdx], now, beatSec * 1.9);
+    }
+    if (subStep === 3 && mood === 'upbeat') {
+      playBass(preset.bass[barIdx], now, beatSec * 0.45, true);
     }
     if (subStep === 4) {
-      playBass(preset.bass[barIdx], now, beatSec * 1.9);
+      playBass(preset.bass[barIdx], now, beatSec * 1.75);
     }
     if (subStep === 0 || subStep === 4 || (mood === 'upbeat' && subStep === 6)) {
       playKick(now);
     }
+    if (subStep === 2 || subStep === 6) {
+      playClap(now);
+    }
     if (subStep % 2 === 1) {
-      playHat(now);
+      playHat(now, mood === 'upbeat' && subStep === 7);
     }
     if (preset.arpActive && (subStep === 1 || subStep === 3 || subStep === 5 || subStep === 7)) {
       const chord = preset.chords[barIdx];
@@ -210,11 +306,12 @@ export function createBackgroundMusic(
 
   return {
     outputNode: masterGain,
+    playWhoosh,
     start: () => {
       if (running) return;
       running = true;
       step = 0;
-      applyGain(ctx.currentTime, 0.35);
+      applyGain(ctx.currentTime, 0.28);
       tick();
     },
     stop: () => {
@@ -232,7 +329,7 @@ export function createBackgroundMusic(
     },
     setDucking: (ducked: boolean) => {
       isDucked = ducked;
-      if (running) applyGain(ctx.currentTime, 0.18);
+      if (running) applyGain(ctx.currentTime, 0.16);
     },
   };
 }

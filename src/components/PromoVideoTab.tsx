@@ -20,9 +20,15 @@ import { splitAudioBufferByScripts } from '../utils/audioSplit';
 import { buildLocalReelTemplate } from '../utils/reelScriptBuilder';
 import {
   createBackgroundMusic,
+  getMoodBpm,
   type MusicController,
   type MusicMood,
 } from '../utils/bgMusic';
+import {
+  REEL_THEMES,
+  renderViralReelFrame,
+  type ReelThemeId,
+} from '../utils/reelRenderer';
 
 interface PromoVideoTabProps {
   language: Language;
@@ -45,54 +51,6 @@ const MOOD_OPTIONS: { id: MusicMood; labelHi: string; labelEn: string }[] = [
   { id: 'ambient', labelHi: 'सॉफ्ट एम्बिएंट', labelEn: 'Soft Ambient' },
 ];
 
-function wrapTextLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rad);
-  ctx.arcTo(x + w, y + h, x, y + h, rad);
-  ctx.arcTo(x, y + h, x, y, rad);
-  ctx.arcTo(x, y, x + w, y, rad);
-  ctx.closePath();
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return `rgba(236, 72, 153, ${alpha})`;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast }) => {
   const isHi = language === 'hi';
 
@@ -103,11 +61,13 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
   const scenes = activeTemplate.scenes;
 
   const [format, setFormat] = useState<VideoFormat>('9:16');
+  const [themeId, setThemeId] = useState<ReelThemeId>('neon');
   const [voice, setVoice] = useState<VoiceName>(VIDEO_TEMPLATES[0].defaultVoice);
   const [voiceLang, setVoiceLang] = useState<'hi' | 'en'>('hi');
   const [musicMood, setMusicMood] = useState<MusicMood>(VIDEO_TEMPLATES[0].defaultMood);
-  const [musicVolume, setMusicVolume] = useState(0.18);
+  const [musicVolume, setMusicVolume] = useState(0.26);
   const [musicMuted, setMusicMuted] = useState(false);
+  const [imagesLoadedTick, setImagesLoadedTick] = useState(0);
 
   const [scripts, setScripts] = useState<Record<string, string>>(() =>
     Object.fromEntries(VIDEO_TEMPLATES[0].scenes.map((s) => [s.id, s.scriptHi]))
@@ -174,6 +134,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       img.src = src;
       img.onload = () => {
         imagesRef.current[key] = img;
+        setImagesLoadedTick((n) => n + 1);
       };
     });
   }, []);
@@ -507,560 +468,27 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       const sceneList = scenesRef.current;
       const scene = sceneList[sceneIdx] ?? sceneList[0];
       if (!scene) return;
-      const [accA, accB] = activeTemplate.accent;
-      const titleText = voiceLang === 'hi' ? scene.titleHi : scene.titleEn;
-      const bulletsList = voiceLang === 'hi' ? scene.bulletsHi : scene.bulletsEn;
-      const portrait = format === '9:16';
-      const pad = portrait ? 54 : 68;
-      const t = Math.min(1, Math.max(0, sceneElapsed / Math.max(0.1, sceneDur)));
-      const enterAlpha = Math.min(1, sceneElapsed / 0.45);
-      const exitAlpha = Math.min(1, (sceneDur - sceneElapsed) / 0.35);
-      const contentAlpha = Math.max(0, Math.min(enterAlpha, exitAlpha));
-      const slideY = (1 - enterAlpha) * 28;
 
-      // 1. Base obsidian gradient backdrop
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#09090b');
-      bg.addColorStop(0.55, '#130c1c');
-      bg.addColorStop(1, '#0b090f');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      // Ambient radial glow blobs tinted to template accent
-      const glowX1 = W * (0.25 + 0.08 * Math.sin(globalTime * 0.5 + sceneIdx));
-      const glowY1 = H * (0.22 + 0.05 * Math.cos(globalTime * 0.4));
-      const r1 = ctx.createRadialGradient(glowX1, glowY1, 10, glowX1, glowY1, W * 0.72);
-      r1.addColorStop(0, hexToRgba(accA, 0.25));
-      r1.addColorStop(1, hexToRgba(accA, 0));
-      ctx.fillStyle = r1;
-      ctx.fillRect(0, 0, W, H);
-
-      const glowX2 = W * (0.78 - 0.07 * Math.sin(globalTime * 0.35 + sceneIdx));
-      const glowY2 = H * (0.76 + 0.05 * Math.cos(globalTime * 0.45));
-      const r2 = ctx.createRadialGradient(glowX2, glowY2, 10, glowX2, glowY2, W * 0.68);
-      r2.addColorStop(0, hexToRgba(accB, 0.26));
-      r2.addColorStop(1, hexToRgba(accB, 0));
-      ctx.fillStyle = r2;
-      ctx.fillRect(0, 0, W, H);
-
-      // Ken Burns photo on hero/hook opening scenes
-      const heroImg = imagesRef.current.hero;
-      if ((scene.visual === 'hero' || scene.visual === 'hook') && heroImg) {
-        ctx.save();
-        ctx.globalAlpha = scene.visual === 'hero' ? 0.32 : 0.22;
-        const scale = 1.05 + t * 0.07;
-        const imgAspect = heroImg.width / heroImg.height;
-        const boxAspect = W / H;
-        let dw = W * scale;
-        let dh = H * scale;
-        if (imgAspect > boxAspect) dw = dh * imgAspect;
-        else dh = dw / imgAspect;
-        ctx.drawImage(heroImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
-        ctx.restore();
-      }
-
-      // Contrast scrim
-      const scrim = ctx.createLinearGradient(0, 0, 0, H);
-      scrim.addColorStop(0, 'rgba(9,9,11,0.55)');
-      scrim.addColorStop(0.5, 'rgba(9,9,11,0.35)');
-      scrim.addColorStop(1, 'rgba(9,9,11,0.88)');
-      ctx.fillStyle = scrim;
-      ctx.fillRect(0, 0, W, H);
-
-      // 2. Top progress segments
-      const segGap = 8;
-      const segTotalW = W - pad * 2;
-      const segW = (segTotalW - segGap * (sceneList.length - 1)) / sceneList.length;
-      const segY = portrait ? 44 : 30;
-      sceneList.forEach((_, idx) => {
-        const sx = pad + idx * (segW + segGap);
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
-        drawRoundedRect(ctx, sx, segY, segW, 5, 3);
-        ctx.fill();
-        if (idx < sceneIdx || (idx === sceneIdx && t > 0)) {
-          const fillW = idx < sceneIdx ? segW : segW * t;
-          const pg = ctx.createLinearGradient(sx, segY, sx + segW, segY);
-          pg.addColorStop(0, accA);
-          pg.addColorStop(1, accB);
-          ctx.fillStyle = pg;
-          drawRoundedRect(ctx, sx, segY, Math.max(4, fillW), 5, 3);
-          ctx.fill();
-        }
+      renderViralReelFrame({
+        ctx,
+        W,
+        H,
+        template: activeTemplate,
+        scene,
+        sceneIdx,
+        sceneCount: sceneList.length,
+        sceneElapsed,
+        sceneDur,
+        globalTime,
+        voiceLang,
+        scriptText: (scripts[scene.id] || '').trim(),
+        images: imagesRef.current,
+        isPlaying: playbackStateRef.current.playing,
+        bpm: getMoodBpm(musicMood),
+        themeId,
       });
-
-      // 3. Brand Header row
-      const brandY = segY + 34;
-      const brandImg = imagesRef.current.brand;
-      if (brandImg) {
-        ctx.save();
-        drawRoundedRect(ctx, pad, brandY - 6, 40, 40, 11);
-        ctx.clip();
-        ctx.drawImage(brandImg, pad, brandY - 6, 40, 40);
-        ctx.restore();
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 22px "Outfit", "Noto Sans Devanagari", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('InstaBoost Pro', pad + (brandImg ? 52 : 0), brandY + 21);
-
-      ctx.fillStyle = 'rgba(244,244,245,0.72)';
-      ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(`${scene.step} / ${String(sceneList.length).padStart(2, '0')}`, W - pad, brandY + 21);
-
-      // 4. Main Scene Content
-      ctx.save();
-      ctx.globalAlpha = contentAlpha;
-      ctx.translate(0, slideY);
-
-      const textX = pad;
-      const textMaxW = portrait ? W - pad * 2 : W * 0.48;
-      const kickerY = portrait ? 185 : 155;
-
-      const kg = ctx.createLinearGradient(textX, kickerY, textX + 260, kickerY);
-      kg.addColorStop(0, accA);
-      kg.addColorStop(1, accB);
-      ctx.fillStyle = kg;
-      ctx.textAlign = 'left';
-      ctx.font = `600 ${portrait ? 22 : 20}px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif`;
-      ctx.fillText(scene.kicker, textX, kickerY);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `700 ${portrait ? 48 : 44}px "Outfit", "Noto Sans Devanagari", sans-serif`;
-      const titleLines = wrapTextLines(ctx, titleText, textMaxW);
-      let cursorY = kickerY + (portrait ? 60 : 54);
-      titleLines.slice(0, 2).forEach((ln) => {
-        ctx.fillText(ln, textX, cursorY);
-        cursorY += portrait ? 58 : 52;
-      });
-
-      cursorY += 16;
-      ctx.font = `500 ${portrait ? 25 : 22}px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif`;
-      bulletsList.forEach((b, idx) => {
-        const bAlpha = Math.max(0, Math.min(1, (sceneElapsed - idx * 0.35) / 0.45));
-        ctx.save();
-        ctx.globalAlpha = contentAlpha * (0.28 + 0.72 * bAlpha);
-        const dotG = ctx.createLinearGradient(textX, cursorY - 10, textX + 18, cursorY + 8);
-        dotG.addColorStop(0, accA);
-        dotG.addColorStop(1, accB);
-        ctx.fillStyle = dotG;
-        ctx.beginPath();
-        ctx.arc(textX + 9, cursorY - 8, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#e4e4e7';
-        ctx.fillText(b, textX + 28, cursorY);
-        ctx.restore();
-        cursorY += portrait ? 46 : 42;
-      });
-
-      // 5. Visual Feature Card
-      const cardX = portrait ? pad : W * 0.56;
-      const cardY = portrait ? Math.max(cursorY + 26, 520) : 138;
-      const cardW = portrait ? W - pad * 2 : W - pad - W * 0.56;
-      const cardH = portrait ? 410 : 395;
-
-      ctx.fillStyle = 'rgba(20, 20, 26, 0.86)';
-      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 28);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      if (scene.visual === 'hero') {
-        const innerPad = 24;
-        if (brandImg) {
-          ctx.save();
-          drawRoundedRect(ctx, cardX + cardW / 2 - 58, cardY + 52, 116, 116, 30);
-          ctx.clip();
-          ctx.drawImage(brandImg, cardX + cardW / 2 - 58, cardY + 52, 116, 116);
-          ctx.restore();
-        }
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 32px "Outfit", sans-serif';
-        ctx.fillText('InstaBoost Pro', cardX + cardW / 2, cardY + 216);
-        ctx.fillStyle = '#a1a1aa';
-        ctx.font = '500 20px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
-        ctx.fillText('100% Free · Organic · Safe', cardX + cardW / 2, cardY + 256);
-
-        const tags = ['Profiles', 'Reels', 'AI Studio', 'Tracker'];
-        const tw = (cardW - innerPad * 2 - 24) / 4;
-        tags.forEach((tg, i) => {
-          const bx = cardX + innerPad + i * (tw + 8);
-          ctx.fillStyle = hexToRgba(accA, 0.16);
-          drawRoundedRect(ctx, bx, cardY + 305, tw, 44, 12);
-          ctx.fill();
-          ctx.fillStyle = '#fbcfe8';
-          ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(tg, bx + tw / 2, cardY + 333);
-        });
-      } else if (scene.visual === 'hook' || scene.visual === 'tip' || scene.visual === 'cta') {
-        // Bold editorial Instagram Reel card
-        const pulseScale = 1 + 0.03 * Math.sin(globalTime * 3.2);
-        const cg = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-        cg.addColorStop(0, hexToRgba(accA, 0.24));
-        cg.addColorStop(1, hexToRgba(accB, 0.16));
-        ctx.fillStyle = cg;
-        drawRoundedRect(ctx, cardX + 20, cardY + 20, cardW - 40, cardH - 40, 22);
-        ctx.fill();
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#fbcfe8';
-        ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(
-          scene.cardLabel ||
-            (scene.visual === 'hook'
-              ? 'ATTENTION HOOK'
-              : scene.visual === 'cta'
-                ? 'SAVE & SHARE'
-                : 'CREATOR TIP'),
-          cardX + cardW / 2,
-          cardY + 112
-        );
-
-        ctx.save();
-        ctx.translate(cardX + cardW / 2, cardY + 205);
-        ctx.scale(pulseScale, pulseScale);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `800 ${portrait ? 46 : 42}px "Outfit", "Noto Sans Devanagari", sans-serif`;
-        const hiLines = wrapTextLines(
-          ctx,
-          scene.cardHighlight || titleText,
-          cardW - 92
-        ).slice(0, 2);
-        hiLines.forEach((ln, idx) => {
-          ctx.fillText(ln, 0, idx * 52 - (hiLines.length === 2 ? 18 : 0));
-        });
-        ctx.restore();
-
-        const btnW = Math.min(280, cardW - 100);
-        const bgBtn = ctx.createLinearGradient(
-          cardX + cardW / 2 - btnW / 2,
-          0,
-          cardX + cardW / 2 + btnW / 2,
-          0
-        );
-        bgBtn.addColorStop(0, accA);
-        bgBtn.addColorStop(1, accB);
-        ctx.fillStyle = bgBtn;
-        drawRoundedRect(ctx, cardX + cardW / 2 - btnW / 2, cardY + 292, btnW, 54, 16);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(
-          scene.visual === 'cta'
-            ? 'Save · Share · Follow'
-            : `${scene.step} · InstaBoost Pro`,
-          cardX + cardW / 2,
-          cardY + 326
-        );
-      } else if (scene.visual === 'myth') {
-        // Myth vs Fact split card
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#a1a1aa';
-        ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(scene.cardLabel || 'MYTH VS FACT', cardX + 32, cardY + 54);
-
-        const boxes = [
-          {
-            badge: '✕  MYTH',
-            bg: 'rgba(244, 63, 94, 0.14)',
-            fg: '#fda4af',
-            text: bulletsList[0] || titleText,
-          },
-          {
-            badge: '✓  FACT',
-            bg: 'rgba(16, 185, 129, 0.15)',
-            fg: '#6ee7b7',
-            text: bulletsList[1] || bulletsList[0] || '',
-          },
-        ];
-        boxes.forEach((bx, i) => {
-          const ry = cardY + 80 + i * 145;
-          ctx.fillStyle = bx.bg;
-          drawRoundedRect(ctx, cardX + 26, ry, cardW - 52, 122, 18);
-          ctx.fill();
-          ctx.fillStyle = bx.fg;
-          ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(bx.badge, cardX + 48, ry + 38);
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '600 22px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
-          const lines = wrapTextLines(ctx, bx.text, cardW - 96).slice(0, 2);
-          lines.forEach((ln, li) => {
-            ctx.fillText(ln, cardX + 48, ry + 74 + li * 30);
-          });
-        });
-      } else if (scene.visual === 'checklist' || scene.visual === 'safety') {
-        ctx.textAlign = 'left';
-        const rows =
-          scene.visual === 'safety'
-            ? [
-                { label: 'Google Sign-In', sub: 'Verified OAuth security' },
-                { label: 'No Instagram Password', sub: 'Only public username used' },
-                { label: 'Spam Report & Block', sub: 'Community safety built-in' },
-              ]
-            : bulletsList.map((text, idx) => ({
-                label: text,
-                sub: `Step 0${idx + 1} · ${scene.cardHighlight || 'Action Plan'}`,
-              }));
-        rows.forEach((row, i) => {
-          const ry = cardY + 52 + i * 108;
-          ctx.fillStyle = 'rgba(9,9,11,0.75)';
-          drawRoundedRect(ctx, cardX + 26, ry, cardW - 52, 86, 18);
-          ctx.fill();
-          const cg = ctx.createLinearGradient(cardX + 46, ry + 22, cardX + 86, ry + 62);
-          cg.addColorStop(0, accA);
-          cg.addColorStop(1, accB);
-          ctx.fillStyle = cg;
-          drawRoundedRect(ctx, cardX + 46, ry + 21, 44, 44, 13);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '700 24px sans-serif';
-          ctx.fillText('✓', cardX + 59, ry + 51);
-          ctx.font = '600 20px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
-          const shortTitle = row.label.length > 30 ? `${row.label.slice(0, 29)}…` : row.label;
-          ctx.fillText(shortTitle, cardX + 108, ry + 42);
-          ctx.fillStyle = '#a1a1aa';
-          ctx.font = '400 16px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(row.sub, cardX + 108, ry + 68);
-        });
-      } else if (scene.visual === 'profiles') {
-        const cards = [
-          { name: 'Aarav Visuals', handle: '@aarav.creates · Travel', likes: 48 },
-          { name: 'Meera Style', handle: '@meerastudio · Fashion', likes: 62 },
-          { name: 'Kabir Fitness', handle: '@kabir.fit · Wellness', likes: 39 },
-        ];
-        ctx.textAlign = 'left';
-        cards.forEach((c, i) => {
-          const ry = cardY + 38 + i * 116;
-          ctx.fillStyle = 'rgba(9,9,11,0.75)';
-          drawRoundedRect(ctx, cardX + 24, ry, cardW - 48, 96, 18);
-          ctx.fill();
-          const av = ctx.createLinearGradient(cardX + 42, ry + 20, cardX + 96, ry + 76);
-          av.addColorStop(0, i === 1 ? accB : accA);
-          av.addColorStop(1, '#6d28d9');
-          ctx.fillStyle = av;
-          drawRoundedRect(ctx, cardX + 42, ry + 20, 56, 56, 16);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '700 20px "Outfit", sans-serif';
-          ctx.fillText(
-            c.name
-              .split(' ')
-              .map((w) => w[0])
-              .join(''),
-            cardX + 57,
-            ry + 55
-          );
-          ctx.font = '600 21px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(c.name, cardX + 114, ry + 45);
-          ctx.fillStyle = '#a1a1aa';
-          ctx.font = '400 17px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(c.handle, cardX + 114, ry + 72);
-
-          const pulse = i === Math.floor(globalTime) % 3;
-          ctx.fillStyle = pulse ? hexToRgba(accA, 0.28) : 'rgba(255,255,255,0.08)';
-          drawRoundedRect(ctx, cardX + cardW - 122, ry + 28, 78, 40, 12);
-          ctx.fill();
-          ctx.fillStyle = pulse ? '#f9a8d4' : '#e4e4e7';
-          ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText(`♥ ${c.likes + (pulse ? 1 : 0)}`, cardX + cardW - 106, ry + 54);
-        });
-      } else if (scene.visual === 'reels') {
-        const imgs = [
-          imagesRef.current.travel,
-          imagesRef.current.lifestyle,
-          imagesRef.current.fashion,
-        ];
-        const gap = 16;
-        const rw = (cardW - 48 - gap * 2) / 3;
-        const rh = cardH - 64;
-        imgs.forEach((im, i) => {
-          const rx = cardX + 24 + i * (rw + gap);
-          const lift = Math.sin(globalTime * 2 + i * 1.1) * 6;
-          const ry = cardY + 32 + lift;
-          ctx.save();
-          drawRoundedRect(ctx, rx, ry, rw, rh, 18);
-          ctx.clip();
-          if (im) {
-            ctx.drawImage(im, rx, ry, rw, rh);
-          } else {
-            const fb = ctx.createLinearGradient(rx, ry, rx, ry + rh);
-            fb.addColorStop(0, accA);
-            fb.addColorStop(1, '#581c87');
-            ctx.fillStyle = fb;
-            ctx.fillRect(rx, ry, rw, rh);
-          }
-          const rs = ctx.createLinearGradient(rx, ry + rh * 0.5, rx, ry + rh);
-          rs.addColorStop(0, 'rgba(0,0,0,0)');
-          rs.addColorStop(1, 'rgba(0,0,0,0.82)');
-          ctx.fillStyle = rs;
-          ctx.fillRect(rx, ry, rw, rh);
-          ctx.restore();
-
-          ctx.fillStyle = 'rgba(0,0,0,0.55)';
-          ctx.beginPath();
-          ctx.arc(rx + rw / 2, ry + rh / 2, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.moveTo(rx + rw / 2 - 6, ry + rh / 2 - 10);
-          ctx.lineTo(rx + rw / 2 + 10, ry + rh / 2);
-          ctx.lineTo(rx + rw / 2 - 6, ry + rh / 2 + 10);
-          ctx.closePath();
-          ctx.fill();
-        });
-      } else if (scene.visual === 'captions') {
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#a1a1aa';
-        ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText('AI Caption Output · Hindi & English', cardX + 30, cardY + 54);
-
-        ctx.fillStyle = 'rgba(9,9,11,0.78)';
-        drawRoundedRect(ctx, cardX + 26, cardY + 76, cardW - 52, 165, 18);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '500 22px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
-        const sample =
-          voiceLang === 'hi'
-            ? '“हर शाम एक नई कहानी लेकर आती है। अपने सफ़र को दिल से जियो और आगे बढ़ते रहो।”'
-            : '“Golden hour turns ordinary moments into stories worth saving. Keep creating.”';
-        const typedChars = Math.max(8, Math.floor(sample.length * Math.min(1, t * 1.45)));
-        const lines = wrapTextLines(ctx, sample.slice(0, typedChars), cardW - 96);
-        lines.slice(0, 4).forEach((ln, idx) => {
-          ctx.fillText(ln, cardX + 46, cardY + 124 + idx * 34);
-        });
-
-        ctx.fillStyle = '#f472b6';
-        ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText('#OrganicGrowth  #ReelsIndia  #CreatorLife', cardX + 30, cardY + 286);
-        ctx.fillStyle = '#c084fc';
-        ctx.fillText('#DailyReels  #InstaTips  #AestheticFeed', cardX + 30, cardY + 320);
-
-        ctx.fillStyle = hexToRgba(accA, 0.2);
-        drawRoundedRect(ctx, cardX + 30, cardY + 340, 148, 38, 10);
-        ctx.fill();
-        ctx.fillStyle = '#fbcfe8';
-        ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText('Copy all tags', cardX + 52, cardY + 365);
-      } else if (scene.visual === 'tracker') {
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#a1a1aa';
-        ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText('Organic Follower Progress', cardX + 30, cardY + 52);
-
-        const shownCount = Math.round(1240 + 480 * Math.min(1, t * 1.25));
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 44px "Outfit", sans-serif';
-        ctx.fillText(shownCount.toLocaleString(), cardX + 30, cardY + 104);
-        ctx.fillStyle = accA;
-        ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(`+${shownCount - 1240} organic`, cardX + 185, cardY + 100);
-
-        const gx = cardX + 30;
-        const gy = cardY + 145;
-        const gw = cardW - 60;
-        const gh = 195;
-        const pts = [0.78, 0.72, 0.61, 0.56, 0.41, 0.28, 0.14];
-        const drawProgress = Math.min(1, t * 1.3);
-
-        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-        ctx.lineWidth = 1;
-        for (let g = 0; g < 4; g++) {
-          const ly = gy + (gh / 3) * g;
-          ctx.beginPath();
-          ctx.moveTo(gx, ly);
-          ctx.lineTo(gx + gw, ly);
-          ctx.stroke();
-        }
-
-        const maxIdx = (pts.length - 1) * drawProgress;
-        const curveG = ctx.createLinearGradient(gx, gy, gx, gy + gh);
-        curveG.addColorStop(0, hexToRgba(accA, 0.38));
-        curveG.addColorStop(1, hexToRgba(accB, 0));
-        ctx.beginPath();
-        ctx.moveTo(gx, gy + gh);
-        for (let i = 0; i <= Math.floor(maxIdx); i++) {
-          const px = gx + (gw / (pts.length - 1)) * i;
-          const py = gy + gh * pts[i];
-          ctx.lineTo(px, py);
-        }
-        const lastX = gx + (gw / (pts.length - 1)) * maxIdx;
-        const frac = maxIdx - Math.floor(maxIdx);
-        const p0 = pts[Math.floor(maxIdx)];
-        const p1 = pts[Math.min(pts.length - 1, Math.floor(maxIdx) + 1)];
-        const lastY = gy + gh * (p0 + (p1 - p0) * frac);
-        ctx.lineTo(lastX, lastY);
-        ctx.lineTo(lastX, gy + gh);
-        ctx.closePath();
-        ctx.fillStyle = curveG;
-        ctx.fill();
-
-        const lineG = ctx.createLinearGradient(gx, gy, gx + gw, gy);
-        lineG.addColorStop(0, accA);
-        lineG.addColorStop(1, accB);
-        ctx.strokeStyle = lineG;
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let i = 0; i <= Math.floor(maxIdx); i++) {
-          const px = gx + (gw / (pts.length - 1)) * i;
-          const py = gy + gh * pts[i];
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.lineTo(lastX, lastY);
-        ctx.stroke();
-
-        ctx.fillStyle = '#f9a8d4';
-        ctx.beginPath();
-        ctx.arc(lastX, lastY, 8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.restore();
-
-      // 6. Subtitle Bar
-      const subText = (scripts[scene.id] || '').trim();
-      const subBoxH = portrait ? 168 : 112;
-      const subBoxY = H - subBoxH - (portrait ? 96 : 54);
-      ctx.fillStyle = 'rgba(9,9,11,0.78)';
-      drawRoundedRect(ctx, pad, subBoxY, W - pad * 2, subBoxH, 20);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.fillStyle = '#f4f4f5';
-      ctx.textAlign = 'center';
-      ctx.font = `500 ${portrait ? 23 : 20}px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif`;
-      const subLines = wrapTextLines(ctx, subText, W - pad * 2 - 48).slice(0, portrait ? 4 : 2);
-      const lineHeight = portrait ? 33 : 30;
-      const totalSubH = subLines.length * lineHeight;
-      const startSubY = subBoxY + (subBoxH - totalSubH) / 2 + lineHeight * 0.78;
-      subLines.forEach((ln, idx) => {
-        ctx.fillText(ln, W / 2, startSubY + idx * lineHeight);
-      });
-
-      // 7. Audio Visualizer Bars
-      const barCount = portrait ? 28 : 42;
-      const barAreaW = W - pad * 2;
-      const barStep = barAreaW / barCount;
-      const barBaseY = H - (portrait ? 54 : 28);
-      for (let i = 0; i < barCount; i++) {
-        const activeAmp = playbackStateRef.current.playing
-          ? 0.35 + 0.65 * Math.abs(Math.sin(globalTime * 5.2 + i * 0.45))
-          : 0.22;
-        const bh = 6 + activeAmp * 20;
-        const bgBar = ctx.createLinearGradient(0, barBaseY - bh, 0, barBaseY);
-        bgBar.addColorStop(0, accA);
-        bgBar.addColorStop(1, accB);
-        ctx.fillStyle = bgBar;
-        drawRoundedRect(ctx, pad + i * barStep + 2, barBaseY - bh, Math.max(3, barStep - 6), bh, 3);
-        ctx.fill();
-      }
     },
-    [activeTemplate.accent, format, scripts, voiceLang]
+    [activeTemplate, format, musicMood, scripts, themeId, voiceLang]
   );
 
   useEffect(() => {
@@ -1068,9 +496,20 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     const scene = scenes[activeSceneIndex] ?? scenes[0];
     if (!scene) return;
     void document.fonts.ready.then(() => {
-      drawFrame(activeSceneIndex, getSceneDuration(scene) * 0.55, getSceneDuration(scene), 1.4);
+      drawFrame(activeSceneIndex, getSceneDuration(scene) * 0.42, getSceneDuration(scene), 1.4);
     });
-  }, [activeSceneIndex, drawFrame, format, getSceneDuration, isPlaying, scenes, scripts]);
+  }, [
+    activeSceneIndex,
+    drawFrame,
+    format,
+    getSceneDuration,
+    imagesLoadedTick,
+    isPlaying,
+    musicMood,
+    scenes,
+    scripts,
+    themeId,
+  ]);
 
   const playSceneVoice = useCallback(
     (sceneId: string, ctx: AudioContext, dest: AudioNode | null) => {
@@ -1171,6 +610,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     music.outputNode.connect(ctx.destination);
     if (dest) music.outputNode.connect(dest);
     music.start();
+    music.playWhoosh();
     musicCtrlRef.current = music;
 
     if (record && canvasRef.current) {
@@ -1244,6 +684,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
           st.sceneIndex += 1;
           st.sceneStartTime = tNow;
           setActiveSceneIndex(st.sceneIndex);
+          musicCtrlRef.current?.playWhoosh();
           playSceneVoice(sceneList[st.sceneIndex].id, ctx, destNodeRef.current);
           drawFrame(st.sceneIndex, 0, getSceneDuration(sceneList[st.sceneIndex]), globalElapsed);
         } else {
@@ -1398,6 +839,33 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Live Video Preview Canvas */}
         <div className="lg:col-span-5 xl:col-span-4 space-y-4">
+          {/* Visual Theme Switcher */}
+          <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-2 flex items-center gap-1.5">
+            {REEL_THEMES.map((th) => {
+              const selected = themeId === th.id;
+              return (
+                <button
+                  key={th.id}
+                  type="button"
+                  onClick={() => setThemeId(th.id)}
+                  className={`flex-1 min-h-[38px] px-2 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    selected
+                      ? 'bg-zinc-100 text-zinc-950'
+                      : 'text-zinc-400 hover:text-white hover:bg-zinc-800/70'
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{
+                      background: `linear-gradient(135deg, ${th.accentA}, ${th.accentB})`,
+                    }}
+                  />
+                  <span className="truncate">{isHi ? th.labelHi : th.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="rounded-3xl bg-zinc-900/80 border border-zinc-800 p-3 flex flex-col items-center">
             <div
               className={`w-full overflow-hidden rounded-2xl bg-zinc-950 ${
