@@ -356,22 +356,41 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     }
   };
 
+  const getSpokenScript = useCallback(
+    (sceneId: string) => {
+      const displayText = (scripts[sceneId] || '').trim();
+      const scene = scenesRef.current.find((s) => s.id === sceneId);
+      if (
+        scene &&
+        voiceLang === 'hinglish' &&
+        displayText === (scene.scriptHinglish || scene.scriptEn).trim() &&
+        scene.scriptHi.trim()
+      ) {
+        // Speak natural Devanagari Hindi so Indian TTS pronunciation sounds human & aesthetic,
+        // while keeping Roman Hinglish floating captions on screen!
+        return scene.scriptHi.trim();
+      }
+      return displayText;
+    },
+    [scripts, voiceLang]
+  );
+
   const generateVoiceForScene = useCallback(
     async (sceneId: string) => {
-      const text = (scripts[sceneId] || '').trim();
+      const text = getSpokenScript(sceneId);
       if (!text) return false;
       setGeneratingSceneId(sceneId);
       setGenError(null);
       try {
         const vibePrompt = (VOICE_VIBES.find((v) => v.id === voiceVibe) ?? VOICE_VIBES[0]).prompt(
-          voiceLang
+          voiceLang === 'hinglish' ? 'hi' : voiceLang
         );
         const res = await fetch('/api/generate-voiceover', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text,
-            language: voiceLang,
+            language: voiceLang === 'hinglish' ? 'hi' : voiceLang,
             voice,
             style: vibePrompt,
           }),
@@ -416,7 +435,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         setGeneratingSceneId(null);
       }
     },
-    [ensureAudioContext, isHi, scripts, voice, voiceLang, voiceVibe]
+    [ensureAudioContext, getSpokenScript, isHi, voice, voiceLang, voiceVibe]
   );
 
   // Batch all missing scenes into ONE single TTS API call (6x fewer quota requests).
@@ -430,20 +449,20 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       return ok;
     }
 
-    const texts = missing.map((s) => (scripts[s.id] || '').trim());
+    const texts = missing.map((s) => getSpokenScript(s.id));
     const combinedText = texts.join('\n\n');
     setGeneratingAll(true);
     setGenError(null);
     try {
       const vibePrompt = (VOICE_VIBES.find((v) => v.id === voiceVibe) ?? VOICE_VIBES[0]).prompt(
-        voiceLang
+        voiceLang === 'hinglish' ? 'hi' : voiceLang
       );
       const res = await fetch('/api/generate-voiceover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: combinedText,
-          language: voiceLang,
+          language: voiceLang === 'hinglish' ? 'hi' : voiceLang,
           voice,
           style: vibePrompt,
         }),
@@ -496,7 +515,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     } finally {
       setGeneratingAll(false);
     }
-  }, [ensureAudioContext, generateVoiceForScene, isHi, scenes, scripts, voice, voiceLang, voiceVibe]);
+  }, [ensureAudioContext, generateVoiceForScene, getSpokenScript, isHi, scenes, voice, voiceLang, voiceVibe]);
 
   const handleGenerateAllVoices = async () => {
     if (generatingAll) return;
@@ -557,13 +576,32 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     [activeTemplate, format, musicMood, scripts, themeId, voiceLang]
   );
 
+  // Live looping ambient preview when idle so the phone mockups feel alive immediately!
   useEffect(() => {
     if (isPlaying) return;
     const scene = scenes[activeSceneIndex] ?? scenes[0];
     if (!scene) return;
+    let cancelled = false;
+    let idleRaf = 0;
+    const startT = performance.now() / 1000;
+    const dur = Math.max(5.5, getSceneDuration(scene));
+
     void document.fonts.ready.then(() => {
-      drawFrame(activeSceneIndex, getSceneDuration(scene) * 0.42, getSceneDuration(scene), 1.4);
+      if (cancelled) return;
+      const renderIdle = () => {
+        if (cancelled || playbackStateRef.current.playing) return;
+        const elapsed = performance.now() / 1000 - startT;
+        const cycle = (elapsed + 0.6) % dur;
+        drawFrame(activeSceneIndex, cycle, dur, elapsed + 1.2);
+        idleRaf = requestAnimationFrame(renderIdle);
+      };
+      idleRaf = requestAnimationFrame(renderIdle);
     });
+
+    return () => {
+      cancelled = true;
+      if (idleRaf) cancelAnimationFrame(idleRaf);
+    };
   }, [
     activeSceneIndex,
     drawFrame,
@@ -616,7 +654,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         typeof window !== 'undefined' &&
         'speechSynthesis' in window
       ) {
-        const text = (scripts[sceneId] || '').trim();
+        const text = getSpokenScript(sceneId);
         if (!text) return;
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = voiceLang === 'en' ? 'en-IN' : 'hi-IN';
@@ -642,7 +680,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
 
       musicCtrlRef.current?.setDucking(false);
     },
-    [scripts, voiceLang, voiceVibe]
+    [getSpokenScript, voiceLang, voiceVibe]
   );
 
   const startPlayback = async (
@@ -662,14 +700,29 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       if (missingCount > 0) {
         onToast(
           isHi
-            ? 'पूरे वीडियो का वॉइसओवर एक ही बार में तैयार हो रहा है…'
-            : 'Generating full video voiceover in one request…'
+            ? 'पूरे वीडियो का वॉइसओवर तैयार हो रहा है…'
+            : 'Preparing full video voiceover…'
         );
         const voicesReady = await generateMissingVoices();
-        if (!voicesReady) return;
+        if (!voicesReady) {
+          if (!record) {
+            // Keep honest amber error banner visible, AND auto-play with device voice so Preview never dead-ends!
+            useBrowserVoiceRef.current = true;
+            onToast(
+              isHi
+                ? 'AI वॉइस उपलब्ध नहीं — फ़्री डिवाइस वॉइस + म्यूज़िक के साथ प्रीव्यू चल रहा है!'
+                : 'AI voice unavailable — playing live Preview with device voice + music!'
+            );
+          } else {
+            return;
+          }
+        } else {
+          useBrowserVoiceRef.current = false;
+        }
         if (ctx.state === 'suspended') await ctx.resume();
+      } else {
+        useBrowserVoiceRef.current = false;
       }
-      useBrowserVoiceRef.current = false;
     } else if (mode === 'browser') {
       useBrowserVoiceRef.current = true;
     } else {

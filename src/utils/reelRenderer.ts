@@ -21,9 +21,9 @@ export const REEL_THEMES: ReelTheme[] = [
     id: 'neon',
     labelHi: 'नियॉन क्रिएटर',
     labelEn: 'Neon Creator',
-    bgTop: '#0b0714',
-    bgMid: '#1a0c2a',
-    bgBot: '#09090b',
+    bgTop: '#08060f',
+    bgMid: '#150b22',
+    bgBot: '#060609',
     accentA: '#ec4899',
     accentB: '#9333ea',
     pillText: '#ffffff',
@@ -34,9 +34,9 @@ export const REEL_THEMES: ReelTheme[] = [
     id: 'cinema',
     labelHi: 'गोल्डन सिनेमा',
     labelEn: 'Golden Cinema',
-    bgTop: '#160c07',
-    bgMid: '#24110b',
-    bgBot: '#0c0908',
+    bgTop: '#120b07',
+    bgMid: '#1f100a',
+    bgBot: '#090706',
     accentA: '#f59e0b',
     accentB: '#f43f5e',
     pillText: '#09090b',
@@ -47,9 +47,9 @@ export const REEL_THEMES: ReelTheme[] = [
     id: 'cyber',
     labelHi: 'साइबर इलेक्ट्रिक',
     labelEn: 'Cyber Electric',
-    bgTop: '#040a14',
-    bgMid: '#0b162c',
-    bgBot: '#05080f',
+    bgTop: '#040912',
+    bgMid: '#091426',
+    bgBot: '#04060b',
     accentA: '#06b6d4',
     accentB: '#8b5cf6',
     pillText: '#04121a',
@@ -71,6 +71,10 @@ function easeOutBack(x: number): number {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+function easeOutCubic(x: number): number {
+  return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
 }
 
 function drawRoundedRect(
@@ -112,14 +116,13 @@ function wrapTextLines(
   return lines;
 }
 
-// Deterministic floating bokeh orbs so animation is silky smooth every frame
-const PARTICLES = Array.from({ length: 24 }, (_, i) => ({
-  x: ((i * 37) % 100) / 100,
-  y: ((i * 53) % 100) / 100,
-  r: 3 + (i % 5) * 3.2,
-  speed: 0.03 + (i % 6) * 0.014,
-  drift: (i % 2 === 0 ? 1 : -1) * (0.012 + (i % 3) * 0.008),
-  phase: i * 1.3,
+const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  x: ((i * 41) % 100) / 100,
+  y: ((i * 59) % 100) / 100,
+  r: 2.5 + (i % 4) * 2.5,
+  speed: 0.025 + (i % 5) * 0.012,
+  drift: (i % 2 === 0 ? 1 : -1) * (0.01 + (i % 3) * 0.006),
+  phase: i * 1.4,
 }));
 
 export interface RenderReelParams {
@@ -140,6 +143,14 @@ export interface RenderReelParams {
   bpm: number;
   themeId: ReelThemeId;
 }
+
+const IG_PHONE_VISUALS = new Set([
+  'ig-suspended',
+  'ig-email',
+  'ig-appeal',
+  'ig-scam',
+  'ig-restored',
+]);
 
 export function renderViralReelFrame({
   ctx,
@@ -163,35 +174,46 @@ export function renderViralReelFrame({
   const accA = themeId === 'neon' ? template.accent[0] : theme.accentA;
   const accB = themeId === 'neon' ? template.accent[1] : theme.accentB;
   const portrait = H > W;
-  const pad = portrait ? 48 : 64;
+  const pad = portrait ? 42 : 60;
   const t = Math.min(1, Math.max(0, sceneElapsed / Math.max(0.1, sceneDur)));
+  const isPhoneScene = IG_PHONE_VISUALS.has(scene.visual);
 
-  // Beat pulse synced to BPM for lively music-video feel
   const beatPhase = (globalTime * (bpm / 60)) % 1;
-  const beatPulse = isPlaying ? Math.pow(1 - beatPhase, 3) : 0.12;
+  const beatPulse = isPlaying ? Math.pow(1 - beatPhase, 3) : 0.1;
 
-  // Punchy entry curve (bouncy pop-in, like CapCut reels)
-  const enterP = Math.min(1, sceneElapsed / 0.42);
-  const popScale = 0.88 + 0.12 * easeOutBack(enterP);
-  const exitAlpha = Math.min(1, (sceneDur - sceneElapsed) / 0.25);
-  const contentAlpha = Math.max(0, Math.min(Math.min(1, sceneElapsed / 0.18), exitAlpha));
+  const enterP = Math.min(1, sceneElapsed / 0.36);
+  const popScale = 0.92 + 0.08 * easeOutBack(enterP);
+  const exitAlpha = Math.min(1, (sceneDur - sceneElapsed) / 0.22);
+  const contentAlpha = Math.max(0, Math.min(Math.min(1, sceneElapsed / 0.16), exitAlpha));
 
-  // 1. Base rich gradient background
+  // Subtle camera shake when the SCAM stamp slams down
+  let shakeX = 0;
+  let shakeY = 0;
+  if (scene.visual === 'ig-scam' && t > 0.22 && t < 0.38) {
+    const intensity = (1 - (t - 0.22) / 0.16) * 9;
+    shakeX = Math.sin(globalTime * 80) * intensity;
+    shakeY = Math.cos(globalTime * 95) * intensity;
+  }
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+
+  // 1. Cinematic obsidian gradient base
   const bg = ctx.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, theme.bgTop);
   bg.addColorStop(0.5, theme.bgMid);
   bg.addColorStop(1, theme.bgBot);
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(-20, -20, W + 40, H + 40);
 
-  // 2. Full-bleed Ken Burns photo on EVERY scene (cycles images cleanly!)
+  // 2. Full-bleed Ken Burns photo backdrop
   const bgKeys = ['hero', 'travel', 'lifestyle', 'fashion'];
   const bgImg = images[bgKeys[sceneIdx % bgKeys.length]] || images.hero;
   if (bgImg) {
     ctx.save();
-    ctx.globalAlpha = 0.34 + beatPulse * 0.06;
-    const zoom = 1.06 + t * 0.11 + beatPulse * 0.02;
-    const panX = Math.sin(t * Math.PI + sceneIdx) * 18;
+    ctx.globalAlpha = isPhoneScene ? 0.24 : 0.34 + beatPulse * 0.05;
+    const zoom = 1.06 + t * 0.1 + beatPulse * 0.015;
+    const panX = Math.sin(t * Math.PI + sceneIdx) * 14;
     const imgAspect = bgImg.width / bgImg.height;
     const boxAspect = W / H;
     let dw = W * zoom;
@@ -202,44 +224,52 @@ export function renderViralReelFrame({
     ctx.restore();
   }
 
-  // 3. Dramatic color wash + radial beat-glow blobs
-  const g1x = W * (0.2 + 0.12 * Math.sin(globalTime * 0.7 + sceneIdx));
-  const g1y = H * (0.24 + 0.08 * Math.cos(globalTime * 0.55));
-  const rg1 = ctx.createRadialGradient(g1x, g1y, 10, g1x, g1y, W * (0.72 + beatPulse * 0.12));
-  rg1.addColorStop(0, hexToRgba(accA, 0.36 + beatPulse * 0.14));
-  rg1.addColorStop(1, hexToRgba(accA, 0));
-  ctx.fillStyle = rg1;
+  // 3. Soft cinematic ambient glow
+  const g1 = ctx.createRadialGradient(
+    W * (0.22 + 0.08 * Math.sin(globalTime * 0.5)),
+    H * 0.25,
+    10,
+    W * 0.25,
+    H * 0.25,
+    W * 0.72
+  );
+  g1.addColorStop(0, hexToRgba(accA, isPhoneScene ? 0.24 + beatPulse * 0.08 : 0.32 + beatPulse * 0.12));
+  g1.addColorStop(1, hexToRgba(accA, 0));
+  ctx.fillStyle = g1;
   ctx.fillRect(0, 0, W, H);
 
-  const g2x = W * (0.82 - 0.12 * Math.sin(globalTime * 0.5 + sceneIdx));
-  const g2y = H * (0.74 + 0.08 * Math.cos(globalTime * 0.6));
-  const rg2 = ctx.createRadialGradient(g2x, g2y, 10, g2x, g2y, W * (0.7 + beatPulse * 0.1));
-  rg2.addColorStop(0, hexToRgba(accB, 0.38 + beatPulse * 0.12));
-  rg2.addColorStop(1, hexToRgba(accB, 0));
-  ctx.fillStyle = rg2;
+  const g2 = ctx.createRadialGradient(
+    W * 0.78,
+    H * 0.72,
+    10,
+    W * 0.78,
+    H * 0.72,
+    W * 0.68
+  );
+  g2.addColorStop(0, hexToRgba(accB, isPhoneScene ? 0.22 + beatPulse * 0.06 : 0.34 + beatPulse * 0.1));
+  g2.addColorStop(1, hexToRgba(accB, 0));
+  ctx.fillStyle = g2;
   ctx.fillRect(0, 0, W, H);
 
-  // Dark vignette scrim for razor-sharp white typography
+  // Dark vignette for crisp creator legibility
   const scrim = ctx.createLinearGradient(0, 0, 0, H);
-  scrim.addColorStop(0, 'rgba(5,5,9,0.7)');
-  scrim.addColorStop(0.45, 'rgba(5,5,9,0.42)');
-  scrim.addColorStop(0.82, 'rgba(5,5,9,0.76)');
-  scrim.addColorStop(1, 'rgba(5,5,9,0.92)');
+  scrim.addColorStop(0, 'rgba(4,4,8,0.72)');
+  scrim.addColorStop(0.35, 'rgba(4,4,8,0.28)');
+  scrim.addColorStop(0.75, 'rgba(4,4,8,0.45)');
+  scrim.addColorStop(1, 'rgba(4,4,8,0.88)');
   ctx.fillStyle = scrim;
   ctx.fillRect(0, 0, W, H);
 
-  // Optional Cyber neon motion grid on lower half
   if (theme.showGrid) {
     ctx.save();
-    ctx.strokeStyle = hexToRgba(accA, 0.18);
-    ctx.lineWidth = 1.2;
-    const gridOffset = (globalTime * 48) % 60;
-    const horizon = H * 0.58;
-    for (let y = horizon; y < H; y += 44) {
-      const yy = y + gridOffset * 0.72;
+    ctx.strokeStyle = hexToRgba(accA, 0.14);
+    ctx.lineWidth = 1;
+    const gridOffset = (globalTime * 42) % 60;
+    const horizon = H * 0.6;
+    for (let y = horizon; y < H; y += 46) {
       ctx.beginPath();
-      ctx.moveTo(0, yy);
-      ctx.lineTo(W, yy);
+      ctx.moveTo(0, y + gridOffset * 0.7);
+      ctx.lineTo(W, y + gridOffset * 0.7);
       ctx.stroke();
     }
     for (let i = -6; i <= 6; i++) {
@@ -251,70 +281,47 @@ export function renderViralReelFrame({
     ctx.restore();
   }
 
-  // 4. Floating Bokeh / Light Sparks
+  // Subtle floating bokeh
   ctx.save();
   PARTICLES.forEach((p) => {
     const py = ((p.y - globalTime * p.speed) % 1 + 1) % 1;
-    const px = ((p.x + Math.sin(globalTime * 0.8 + p.phase) * p.drift) % 1 + 1) % 1;
-    const alpha = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(globalTime * 2.2 + p.phase)) + beatPulse * 0.15;
-    ctx.fillStyle = hexToRgba(theme.particleColor, Math.min(0.8, alpha));
+    const px = ((p.x + Math.sin(globalTime * 0.7 + p.phase) * p.drift) % 1 + 1) % 1;
+    const alpha = 0.14 + 0.28 * (0.5 + 0.5 * Math.sin(globalTime * 2 + p.phase));
+    ctx.fillStyle = hexToRgba(theme.particleColor, alpha);
     ctx.beginPath();
-    ctx.arc(px * W, py * H, p.r * (1 + beatPulse * 0.22), 0, Math.PI * 2);
+    ctx.arc(px * W, py * H, p.r, 0, Math.PI * 2);
     ctx.fill();
   });
   ctx.restore();
 
-  // 5. Top Story-Style Progress Bars
-  const segGap = 8;
+  // 4. Ultra-clean top Instagram Story progress bar
+  const segGap = 6;
   const segTotalW = W - pad * 2;
   const segW = (segTotalW - segGap * (sceneCount - 1)) / sceneCount;
-  const segY = portrait ? 42 : 28;
+  const segY = portrait ? 28 : 22;
   for (let i = 0; i < sceneCount; i++) {
     const sx = pad + i * (segW + segGap);
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    drawRoundedRect(ctx, sx, segY, segW, 6, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.24)';
+    drawRoundedRect(ctx, sx, segY, segW, 4, 2);
     ctx.fill();
     if (i < sceneIdx || (i === sceneIdx && t > 0)) {
       const fillW = i < sceneIdx ? segW : segW * t;
-      const pg = ctx.createLinearGradient(sx, segY, sx + segW, segY);
-      pg.addColorStop(0, accA);
-      pg.addColorStop(1, accB);
-      ctx.fillStyle = pg;
-      drawRoundedRect(ctx, sx, segY, Math.max(4, fillW), 6, 3);
+      ctx.fillStyle = '#ffffff';
+      drawRoundedRect(ctx, sx, segY, Math.max(3, fillW), 4, 2);
       ctx.fill();
     }
   }
 
-  // 6. Top Brand Header + Animated Step Pill
-  const brandY = segY + 34;
-  const brandImg = images.brand;
-  if (brandImg) {
-    ctx.save();
-    drawRoundedRect(ctx, pad, brandY - 4, 42, 42, 12);
-    ctx.clip();
-    ctx.drawImage(brandImg, pad, brandY - 4, 42, 42);
-    ctx.restore();
-  }
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 22px "Outfit", "Noto Sans Devanagari", sans-serif';
+  // Tiny subtle brand watermark (keeps focus on the real phone video!)
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
+  ctx.font = '600 16px "Outfit", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('InstaBoost Pro', pad + (brandImg ? 54 : 0), brandY + 24);
+  ctx.fillText('InstaBoost Pro', pad, segY + 30);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(255,255,255,0.58)';
+  ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(`${scene.step} / ${String(sceneCount).padStart(2, '0')}`, W - pad, segY + 30);
 
-  // Glowing step pill on right
-  const stepLabel = `${scene.step} / ${String(sceneCount).padStart(2, '0')}`;
-  ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-  const pillW = 92;
-  ctx.fillStyle = hexToRgba(accA, 0.22);
-  drawRoundedRect(ctx, W - pad - pillW, brandY - 2, pillW, 36, 18);
-  ctx.fill();
-  ctx.strokeStyle = hexToRgba(accA, 0.65);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.fillText(stepLabel, W - pad - pillW / 2, brandY + 22);
-
-  // 7. Kinetic Scene Content (Title + Visual Hero Centerpiece)
   const titleText =
     voiceLang === 'hinglish'
       ? scene.titleHinglish || scene.titleEn
@@ -331,69 +338,163 @@ export function renderViralReelFrame({
   ctx.save();
   ctx.globalAlpha = contentAlpha;
 
-  if (portrait) {
-    // PORTRAIT 9:16 VIRAL REEL LAYOUT:
-    // Center-aligned big kinetic headline + bold glowing feature showcase + animated karaoke captions!
+  if (portrait && isPhoneScene) {
+    // -------------------------------------------------------------
+    // REALISTIC FULL-HEIGHT SMARTPHONE SCREEN-RECORDING LAYOUT (9:16)
+    // -------------------------------------------------------------
     const centerX = W / 2;
 
-    // Kicker badge
+    // Minimal punchy top headline above phone
+    ctx.save();
+    ctx.translate(centerX, 118);
+    ctx.scale(popScale, popScale);
+    ctx.textAlign = 'center';
+    ctx.font = '800 16px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = accA;
+    ctx.fillText(scene.kicker.toUpperCase(), 0, -28);
+
+    ctx.font = '800 40px "Outfit", "Noto Sans Devanagari", sans-serif';
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ffffff';
+    const shortTitle = titleText.length > 28 ? `${titleText.slice(0, 27)}…` : titleText;
+    ctx.fillText(shortTitle, 0, 14);
+    ctx.restore();
+
+    // Realistic Tall iPhone Bezel Mockup filling center of the Reel!
+    const phoneW = 540;
+    const phoneH = 820;
+    const phoneX = (W - phoneW) / 2;
+    const phoneY = 178;
+    const zoomIn = 1 + t * 0.025 + (scene.visual === 'ig-suspended' && t > 0.56 ? 0.025 : 0);
+
+    ctx.save();
+    ctx.translate(W / 2, phoneY + phoneH / 2);
+    ctx.scale(zoomIn * (0.95 + 0.05 * easeOutCubic(enterP)), zoomIn * (0.95 + 0.05 * easeOutCubic(enterP)));
+    ctx.translate(-W / 2, -(phoneY + phoneH / 2));
+
+    drawRealisticPhoneBody(ctx, phoneX, phoneY, phoneW, phoneH, scene.step, accA, accB, beatPulse);
+    drawRealisticPhoneContent(
+      ctx,
+      phoneX + 18,
+      phoneY + 66,
+      phoneW - 36,
+      phoneH - 102,
+      scene,
+      images,
+      t,
+      globalTime,
+      beatPulse,
+      voiceLang
+    );
+    ctx.restore();
+  } else if (!portrait && isPhoneScene) {
+    // LANDSCAPE 16:9: Left crisp story headline + Right realistic tall phone mockup
+    const leftW = W * 0.48;
+    ctx.save();
+    ctx.translate(pad, 210);
+    ctx.scale(popScale, popScale);
+    ctx.textAlign = 'left';
+    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = accA;
+    ctx.fillText(scene.kicker.toUpperCase(), 0, 0);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 46px "Outfit", "Noto Sans Devanagari", sans-serif';
+    const lines = wrapTextLines(ctx, titleText, leftW).slice(0, 2);
+    let cy = 58;
+    lines.forEach((ln) => {
+      ctx.fillText(ln, 0, cy);
+      cy += 56;
+    });
+    cy += 18;
+    ctx.font = '600 22px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+    bullets.slice(0, 3).forEach((b, i) => {
+      const ba = Math.max(0.25, Math.min(1, (sceneElapsed - i * 0.25) / 0.3));
+      ctx.save();
+      ctx.globalAlpha = contentAlpha * ba;
+      ctx.fillStyle = accA;
+      ctx.beginPath();
+      ctx.arc(8, cy - 7, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f4f4f5';
+      ctx.fillText(b, 24, cy);
+      ctx.restore();
+      cy += 42;
+    });
+    ctx.restore();
+
+    const phoneW = 360;
+    const phoneH = 548;
+    const phoneX = W - pad - phoneW - 24;
+    const phoneY = 76;
+    drawRealisticPhoneBody(ctx, phoneX, phoneY, phoneW, phoneH, scene.step, accA, accB, beatPulse);
+    drawRealisticPhoneContent(
+      ctx,
+      phoneX + 14,
+      phoneY + 52,
+      phoneW - 28,
+      phoneH - 80,
+      scene,
+      images,
+      t,
+      globalTime,
+      beatPulse,
+      voiceLang
+    );
+  } else if (portrait) {
+    // Standard Portrait Reel Layout (non-phone templates: growth tips, hooks, etc.)
+    const centerX = W / 2;
     ctx.save();
     ctx.translate(centerX, 185);
     ctx.scale(popScale, popScale);
-    ctx.font = '700 20px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+    ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
     const kickW = Math.min(W - pad * 2, ctx.measureText(scene.kicker.toUpperCase()).width + 44);
     const kg = ctx.createLinearGradient(-kickW / 2, 0, kickW / 2, 0);
     kg.addColorStop(0, accA);
     kg.addColorStop(1, accB);
     ctx.fillStyle = kg;
-    drawRoundedRect(ctx, -kickW / 2, -22, kickW, 42, 21);
+    drawRoundedRect(ctx, -kickW / 2, -20, kickW, 40, 20);
     ctx.fill();
     ctx.fillStyle = theme.pillText;
     ctx.textAlign = 'center';
     ctx.fillText(scene.kicker.toUpperCase(), 0, 6);
     ctx.restore();
 
-    // MASSIVE Bold Headline with soft shadow glow
     ctx.save();
     ctx.translate(centerX, 275);
     ctx.scale(popScale, popScale);
     ctx.textAlign = 'center';
-    ctx.font = '800 58px "Outfit", "Noto Sans Devanagari", sans-serif';
-    ctx.shadowColor = hexToRgba(accA, 0.55);
+    ctx.font = '800 54px "Outfit", "Noto Sans Devanagari", sans-serif';
+    ctx.shadowColor = hexToRgba(accA, 0.5);
     ctx.shadowBlur = 22;
     ctx.fillStyle = '#ffffff';
     const titleLines = wrapTextLines(ctx, titleText, W - pad * 2).slice(0, 2);
     titleLines.forEach((ln, idx) => {
-      ctx.fillText(ln, 0, idx * 68);
+      ctx.fillText(ln, 0, idx * 66);
     });
     ctx.restore();
 
-    // Centerpiece Floating Showcase Card with Beat-Reactive Glow Ring
     const cardW = W - pad * 2;
-    const cardH = 385;
+    const cardH = 440;
     const cardX = pad;
-    const cardY = titleLines.length > 1 ? 425 : 380;
-    const floatY = Math.sin(globalTime * 2.1) * 7;
+    const cardY = titleLines.length > 1 ? 425 : 375;
+    const floatY = Math.sin(globalTime * 2) * 5;
 
-    // Beat halo behind card
     ctx.save();
-    ctx.shadowColor = hexToRgba(accA, 0.55 + beatPulse * 0.35);
-    ctx.shadowBlur = 42 + beatPulse * 28;
-    ctx.fillStyle = 'rgba(14, 14, 22, 0.82)';
+    ctx.shadowColor = hexToRgba(accA, 0.42 + beatPulse * 0.25);
+    ctx.shadowBlur = 34 + beatPulse * 20;
+    ctx.fillStyle = 'rgba(12, 12, 18, 0.86)';
     drawRoundedRect(ctx, cardX, cardY + floatY, cardW, cardH, 32);
     ctx.fill();
     ctx.restore();
 
-    // Gradient glass border
-    const borderG = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-    borderG.addColorStop(0, hexToRgba(accA, 0.85));
-    borderG.addColorStop(1, hexToRgba(accB, 0.85));
-    ctx.strokeStyle = borderG;
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = hexToRgba(accA, 0.72);
+    ctx.lineWidth = 2;
     drawRoundedRect(ctx, cardX, cardY + floatY, cardW, cardH, 32);
     ctx.stroke();
 
-    drawCenterShowcase(
+    drawStandardShowcase(
       ctx,
       cardX,
       cardY + floatY,
@@ -410,66 +511,53 @@ export function renderViralReelFrame({
       beatPulse
     );
   } else {
-    // LANDSCAPE 16:9 CINEMATIC LAYOUT
+    // Standard Landscape Layout
     const leftW = W * 0.48;
-    ctx.textAlign = 'left';
     ctx.save();
     ctx.translate(pad, 155);
     ctx.scale(popScale, popScale);
+    ctx.textAlign = 'left';
     ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-    const kg = ctx.createLinearGradient(0, 0, 220, 0);
-    kg.addColorStop(0, accA);
-    kg.addColorStop(1, accB);
-    ctx.fillStyle = kg;
+    ctx.fillStyle = accA;
     ctx.fillText(scene.kicker.toUpperCase(), 0, 0);
 
     ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = hexToRgba(accA, 0.45);
-    ctx.shadowBlur = 18;
-    ctx.font = '800 50px "Outfit", "Noto Sans Devanagari", sans-serif';
+    ctx.font = '800 48px "Outfit", "Noto Sans Devanagari", sans-serif';
     const titleLines = wrapTextLines(ctx, titleText, leftW).slice(0, 2);
-    let cy = 62;
+    let cy = 60;
     titleLines.forEach((ln) => {
       ctx.fillText(ln, 0, cy);
-      cy += 60;
+      cy += 58;
     });
-    ctx.shadowBlur = 0;
-
-    cy += 16;
+    cy += 18;
     ctx.font = '600 22px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
     bullets.slice(0, 3).forEach((b, i) => {
-      const ba = Math.max(0, Math.min(1, (sceneElapsed - i * 0.28) / 0.35));
+      const ba = Math.max(0.25, Math.min(1, (sceneElapsed - i * 0.25) / 0.35));
       ctx.save();
-      ctx.globalAlpha = contentAlpha * (0.25 + 0.75 * ba);
+      ctx.globalAlpha = contentAlpha * ba;
       ctx.fillStyle = accA;
       ctx.beginPath();
-      ctx.arc(10, cy - 8, 6, 0, Math.PI * 2);
+      ctx.arc(10, cy - 8, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#f4f4f5';
-      ctx.fillText(b, 28, cy);
+      ctx.fillText(b, 26, cy);
       ctx.restore();
-      cy += 44;
+      cy += 42;
     });
     ctx.restore();
 
     const cardX = W * 0.54;
-    const cardY = 128 + Math.sin(globalTime * 2.1) * 6;
+    const cardY = 120 + Math.sin(globalTime * 2) * 5;
     const cardW = W - pad - cardX;
-    const cardH = 385;
-    ctx.save();
-    ctx.shadowColor = hexToRgba(accA, 0.45 + beatPulse * 0.3);
-    ctx.shadowBlur = 36 + beatPulse * 20;
-    ctx.fillStyle = 'rgba(14, 14, 22, 0.82)';
+    const cardH = 395;
+    ctx.fillStyle = 'rgba(12, 12, 18, 0.86)';
     drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 30);
     ctx.fill();
-    ctx.restore();
-
-    ctx.strokeStyle = hexToRgba(accA, 0.72);
+    ctx.strokeStyle = hexToRgba(accA, 0.65);
     ctx.lineWidth = 2;
-    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 30);
     ctx.stroke();
 
-    drawCenterShowcase(
+    drawStandardShowcase(
       ctx,
       cardX,
       cardY,
@@ -489,8 +577,8 @@ export function renderViralReelFrame({
 
   ctx.restore();
 
-  // 8. VIRAL KARAOKE WORD-BY-WORD CAPTIONS (CapCut / Creator style!)
-  drawKaraokeCaptions(
+  // 5. Floating CapCut-Style Karaoke Captions (NO bulky dark rectangle box!)
+  drawFloatingCaptions(
     ctx,
     scriptText,
     W,
@@ -503,34 +591,609 @@ export function renderViralReelFrame({
     theme.pillText
   );
 
-  // 9. Beat-Reactive Symmetric Bottom Audio Equalizer
-  const barCount = portrait ? 30 : 48;
+  // 6. Subtle slim bottom beat bar
+  const barCount = portrait ? 28 : 44;
   const barAreaW = W - pad * 2;
   const barStep = barAreaW / barCount;
-  const barBaseY = H - (portrait ? 48 : 24);
+  const barBaseY = H - (portrait ? 34 : 20);
   for (let i = 0; i < barCount; i++) {
     const centerDist = Math.abs(i - (barCount - 1) / 2) / (barCount / 2);
     const wave = isPlaying
-      ? 0.25 + 0.75 * Math.abs(Math.sin(globalTime * 7.2 + i * 0.55)) * (1 - centerDist * 0.4)
-      : 0.2;
-    const bh = 6 + (wave + beatPulse * 0.45) * 26;
-    const bgBar = ctx.createLinearGradient(0, barBaseY - bh, 0, barBaseY);
-    bgBar.addColorStop(0, accA);
-    bgBar.addColorStop(1, accB);
-    ctx.fillStyle = bgBar;
-    drawRoundedRect(ctx, pad + i * barStep + 2, barBaseY - bh, Math.max(3, barStep - 5), bh, 4);
+      ? 0.2 + 0.8 * Math.abs(Math.sin(globalTime * 7 + i * 0.5)) * (1 - centerDist * 0.45)
+      : 0.14;
+    const bh = 4 + (wave + beatPulse * 0.4) * 18;
+    const barG = ctx.createLinearGradient(0, barBaseY - bh, 0, barBaseY);
+    barG.addColorStop(0, accA);
+    barG.addColorStop(1, accB);
+    ctx.fillStyle = barG;
+    ctx.globalAlpha = 0.72;
+    drawRoundedRect(ctx, pad + i * barStep + 2, barBaseY - bh, Math.max(3, barStep - 5), bh, 3);
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
 
-  // 10. Crisp Camera Flash Transition on first 0.24s of every scene cut!
-  if (sceneElapsed < 0.24 && isPlaying) {
-    const flashAlpha = (1 - sceneElapsed / 0.24) * 0.34;
-    ctx.fillStyle = hexToRgba(accA, flashAlpha);
+  // Quick crisp flash on scene cut
+  if (sceneElapsed < 0.2 && isPlaying) {
+    ctx.fillStyle = hexToRgba('#ffffff', (1 - sceneElapsed / 0.2) * 0.22);
     ctx.fillRect(0, 0, W, H);
   }
+
+  ctx.restore();
 }
 
-function drawCenterShowcase(
+function drawRealisticPhoneBody(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  step: string,
+  accA: string,
+  accB: string,
+  beatPulse: number
+) {
+  // Subtle ambient phone shadow + rim glow
+  ctx.save();
+  ctx.shadowColor = hexToRgba(accA, 0.35 + beatPulse * 0.2);
+  ctx.shadowBlur = 46;
+  ctx.fillStyle = '#09090c';
+  drawRoundedRect(ctx, x, y, w, h, 46);
+  ctx.fill();
+  ctx.restore();
+
+  // Metallic titanium frame border
+  const rim = ctx.createLinearGradient(x, y, x + w, y + h);
+  rim.addColorStop(0, 'rgba(255,255,255,0.42)');
+  rim.addColorStop(0.5, hexToRgba(accA, 0.35));
+  rim.addColorStop(1, hexToRgba(accB, 0.45));
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 3;
+  drawRoundedRect(ctx, x, y, w, h, 46);
+  ctx.stroke();
+
+  // OLED inner screen
+  ctx.fillStyle = '#050507';
+  drawRoundedRect(ctx, x + 7, y + 7, w - 14, h - 14, 40);
+  ctx.fill();
+
+  // Realistic iOS Status Bar (time, Dynamic Island, 5G & Battery)
+  const topY = y + 34;
+  ctx.fillStyle = '#f4f4f5';
+  ctx.textAlign = 'left';
+  ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+  const times = ['9:41', '9:42', '9:44', '9:46', '9:58', '10:02'];
+  const timeIdx = Math.max(0, (parseInt(step, 10) || 1) - 1) % times.length;
+  ctx.fillText(times[timeIdx], x + 32, topY);
+
+  // Dynamic Island pill
+  ctx.fillStyle = '#000000';
+  drawRoundedRect(ctx, x + w / 2 - 48, y + 18, 96, 26, 13);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // Camera lens glint inside Dynamic Island
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + 28, y + 31, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 5G + Battery icon on right
+  ctx.fillStyle = '#f4f4f5';
+  ctx.textAlign = 'right';
+  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('5G', x + w - 66, topY - 1);
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 1.5;
+  drawRoundedRect(ctx, x + w - 58, topY - 12, 26, 13, 3);
+  ctx.stroke();
+  ctx.fillStyle = '#22c55e';
+  drawRoundedRect(ctx, x + w - 55, topY - 9, 18, 7, 1.5);
+  ctx.fill();
+
+  // Bottom iOS home indicator bar
+  ctx.fillStyle = 'rgba(255,255,255,0.38)';
+  drawRoundedRect(ctx, x + w / 2 - 64, y + h - 18, 128, 5, 2.5);
+  ctx.fill();
+}
+
+function drawTouchCursor(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  ripplePhase: number,
+  pressed: boolean
+) {
+  ctx.save();
+  // Expanding touch ripple
+  if (ripplePhase >= 0 && ripplePhase <= 1) {
+    ctx.strokeStyle = `rgba(255,255,255,${(1 - ripplePhase) * 0.85})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 16 + ripplePhase * 42, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Translucent finger tap ring
+  ctx.fillStyle = pressed ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.58)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, pressed ? 13 : 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRealisticPhoneContent(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  scene: VideoScene,
+  images: Record<string, HTMLImageElement>,
+  t: number,
+  globalTime: number,
+  beatPulse: number,
+  _voiceLang: 'hinglish' | 'hi' | 'en'
+) {
+  const cx = x + w / 2;
+  const scale = w / 504; // Automatically scales crisply for both 9:16 and 16:9!
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  const sw = 504;
+  const sh = h / scale;
+  const scx = sw / 2;
+
+  // Clip cleanly inside OLED display bounds
+  drawRoundedRect(ctx, 0, 0, sw, sh, 20);
+  ctx.clip();
+
+  if (scene.visual === 'ig-suspended') {
+    // Top fake app bar
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(0, 56, sw, 1);
+    ctx.fillStyle = '#a1a1aa';
+    ctx.textAlign = 'left';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('←', 26, 36);
+    ctx.textAlign = 'right';
+    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#71717a';
+    ctx.fillText('Illustrative Example', sw - 24, 34);
+
+    // Big red alert circle + warning icon
+    ctx.save();
+    ctx.fillStyle = 'rgba(244,63,94,0.16)';
+    ctx.beginPath();
+    ctx.arc(scx, 148, 52 + beatPulse * 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(scx, 148, 34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fb7185';
+    ctx.textAlign = 'center';
+    ctx.font = '800 42px "Outfit", sans-serif';
+    ctx.fillText('!', scx, 163);
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 33px "Outfit", "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('We suspended your account', scx, 248);
+
+    // Example handle chip
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    drawRoundedRect(ctx, scx - 132, 272, 264, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = '#e4e4e7';
+    ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('@creator.demo · Suspended', scx, 299);
+
+    // Countdown card
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+    drawRoundedRect(ctx, 32, 344, sw - 64, 112, 20);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('⏱  180 days left to appeal', 58, 386);
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('If you think this was a mistake, tap', 58, 418);
+    ctx.fillText('Appeal directly inside the official app.', 58, 442);
+
+    // Authentic Instagram Blue Appeal button
+    const btnY = 508;
+    const btnH = 68;
+    const isPressed = t > 0.56 && t < 0.72;
+    ctx.save();
+    ctx.translate(scx, btnY + btnH / 2);
+    ctx.scale(isPressed ? 0.95 : 1, isPressed ? 0.95 : 1);
+    ctx.fillStyle = '#0095F6';
+    drawRoundedRect(ctx, -(sw - 64) / 2, -btnH / 2, sw - 64, btnH, 16);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Appeal', 0, 9);
+    ctx.restore();
+
+    // Secondary muted button below
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    drawRoundedRect(ctx, 32, 594, sw - 64, 56, 16);
+    ctx.fill();
+    ctx.fillStyle = '#a1a1aa';
+    ctx.textAlign = 'center';
+    ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Download your information', scx, 629);
+
+    // Animated floating finger cursor gliding to Appeal button and tapping!
+    const moveP = easeOutCubic(Math.min(1, t / 0.52));
+    const curX = scx + 120 * (1 - moveP) + 28;
+    const curY = 660 - (660 - (btnY + btnH / 2 + 4)) * moveP;
+    const rip = t > 0.55 ? ((t - 0.55) * 2.4) % 1 : -1;
+    drawTouchCursor(ctx, curX, curY, rip, isPressed);
+  } else if (scene.visual === 'ig-email') {
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.font = '800 28px "Outfit", sans-serif';
+    ctx.fillText('Inbox', 28, 42);
+    ctx.fillStyle = '#71717a';
+    ctx.textAlign = 'right';
+    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Check sender first!', sw - 26, 38);
+
+    // Search bar pill
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    drawRoundedRect(ctx, 24, 62, sw - 48, 48, 24);
+    ctx.fill();
+    ctx.fillStyle = '#a1a1aa';
+    ctx.textAlign = 'left';
+    ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('🔍  Search “instagram”', 46, 93);
+
+    // Real Verified Meta Email Card
+    const card1Slide = easeOutCubic(Math.min(1, t * 2.8));
+    ctx.save();
+    ctx.translate(0, (1 - card1Slide) * 40);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+    drawRoundedRect(ctx, 24, 134, sw - 48, 248, 24);
+    ctx.fill();
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#10b981';
+    drawRoundedRect(ctx, 46, 158, 212, 34, 17);
+    ctx.fill();
+    ctx.fillStyle = '#04120c';
+    ctx.textAlign = 'center';
+    ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('✓ VERIFIED REAL MAIL', 152, 181);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('no-reply@mail.instagram.com', 46, 232);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Subject: Review your account status', 46, 268);
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Check Settings → Accounts Center or', 46, 306);
+    ctx.fillText('open the Instagram app directly.', 46, 332);
+    ctx.fillStyle = '#a1a1aa';
+    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Domain matched: mail.instagram.com', 46, 362);
+    ctx.restore();
+
+    // Fake Phishing Email Card below
+    const card2Alpha = Math.max(0.15, Math.min(1, t * 2.5 - 0.35));
+    ctx.save();
+    ctx.globalAlpha = card2Alpha;
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
+    drawRoundedRect(ctx, 24, 412, sw - 48, 206, 24);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f43f5e';
+    drawRoundedRect(ctx, 46, 436, 224, 34, 17);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('✕ FAKE PHISHING MAIL', 158, 459);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fda4af';
+    ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('meta-unban99@gmail.com', 46, 508);
+    ctx.fillStyle = '#f4f4f5';
+    ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('“Click here to enter password fast!”', 46, 544);
+    ctx.fillStyle = '#fb7185';
+    ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('⚠ Delete immediately — do NOT click', 46, 584);
+    ctx.restore();
+  } else if (scene.visual === 'ig-appeal') {
+    // Live OTP & Appeal Submission screen!
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px "Outfit", sans-serif';
+    ctx.fillText('Confirm It’s You', scx, 68);
+    ctx.fillStyle = '#a1a1aa';
+    ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Enter the 6-digit code sent to your', scx, 102);
+    ctx.fillText('registered email / phone number', scx, 128);
+
+    // 6 Animated OTP boxes typing in one-by-one!
+    const digits = ['4', '8', '2', '9', '1', '5'];
+    const boxW = 62;
+    const gap = 12;
+    const totalW = digits.length * boxW + (digits.length - 1) * gap;
+    const startX = (sw - totalW) / 2;
+    const activeIdx = Math.floor(Math.min(1, t / 0.56) * digits.length);
+
+    digits.forEach((d, i) => {
+      const bx = startX + i * (boxW + gap);
+      const by = 164;
+      const filled = i < activeIdx || t >= 0.58;
+      const isCurrent = i === activeIdx && t < 0.58;
+      ctx.fillStyle = filled ? 'rgba(0,149,246,0.16)' : 'rgba(255,255,255,0.06)';
+      drawRoundedRect(ctx, bx, by, boxW, 74, 14);
+      ctx.fill();
+      ctx.strokeStyle = filled || isCurrent ? '#0095F6' : 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = isCurrent ? 3 : 2;
+      ctx.stroke();
+
+      if (filled) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 34px "Outfit", sans-serif';
+        ctx.fillText(d, bx + boxW / 2, by + 49);
+      } else if (isCurrent && Math.sin(globalTime * 10) > 0) {
+        ctx.fillStyle = '#0095F6';
+        ctx.fillRect(bx + boxW / 2 - 1.5, by + 20, 3, 34);
+      }
+    });
+
+    // Live Appeal Timeline Steps inside phone
+    const steps = [
+      { label: 'Phone / Email OTP Verified', done: t >= 0.54 },
+      { label: 'Honest Review Details Sent', done: t >= 0.68 },
+      { label: 'Queued For Official Review', done: t >= 0.8 },
+    ];
+    steps.forEach((st, i) => {
+      const sy = 286 + i * 74;
+      ctx.fillStyle = st.done ? 'rgba(16,185,129,0.14)' : 'rgba(255,255,255,0.04)';
+      drawRoundedRect(ctx, 28, sy, sw - 56, 60, 16);
+      ctx.fill();
+      ctx.strokeStyle = st.done ? 'rgba(16,185,129,0.55)' : 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = st.done ? '#10b981' : 'rgba(255,255,255,0.16)';
+      ctx.beginPath();
+      ctx.arc(62, sy + 30, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '800 17px sans-serif';
+      ctx.fillText(st.done ? '✓' : `${i + 1}`, 62, sy + 36);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = st.done ? '#ffffff' : '#a1a1aa';
+      ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(st.label, 92, sy + 36);
+    });
+
+    // Bottom button turning from Blue -> Emerald Review Submitted!
+    const submitted = t >= 0.72;
+    ctx.fillStyle = submitted ? '#10b981' : '#0095F6';
+    drawRoundedRect(ctx, 28, 534, sw - 56, 66, 18);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(
+      submitted ? '✓ Appeal Submitted · Under Review' : 'Submit Appeal',
+      scx,
+      575
+    );
+
+    ctx.fillStyle = '#71717a';
+    ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Typical official review time: 24–72 hours', scx, 634);
+  } else if (scene.visual === 'ig-scam') {
+    // Realistic Dark Instagram DM Chat Thread!
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(0, 68, sw, 1);
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(54, 34, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 18px sans-serif';
+    ctx.fillText('?', 54, 41);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('@fake_recovery_team', 88, 30);
+    ctx.fillStyle = '#fb7185';
+    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Not verified · Unknown sender', 88, 51);
+
+    // Incoming scam DM bubble
+    ctx.fillStyle = '#26262e';
+    drawRoundedRect(ctx, 26, 114, sw - 96, 162, 24);
+    ctx.fill();
+    ctx.fillStyle = '#f4f4f5';
+    ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Bhai ₹500 bhejo + password', 52, 164);
+    ctx.fillText('send karo… 10 min mein ID', 52, 198);
+    ctx.fillText('unban kara dunga 100% ✅', 52, 232);
+
+    // User's smart reply bubble
+    if (t > 0.35) {
+      ctx.fillStyle = '#0095F6';
+      drawRoundedRect(ctx, 168, 306, sw - 194, 62, 22);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('No! Scam alert 🚫', 168 + (sw - 194) / 2, 344);
+    }
+
+    // Slammed Red SCAM · BLOCK stamp!
+    const stampP = Math.max(0, Math.min(1, (t - 0.16) * 4));
+    if (stampP > 0) {
+      ctx.save();
+      ctx.translate(scx + 12, 200);
+      ctx.rotate(-0.18);
+      const sScale = 1.8 - 0.8 * easeOutBack(stampP);
+      ctx.scale(sScale, sScale);
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.94)';
+      drawRoundedRect(ctx, -138, -36, 276, 72, 14);
+      ctx.fill();
+      ctx.strokeStyle = '#ffe4e6';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 32px "Outfit", sans-serif';
+      ctx.fillText('SCAM · BLOCK', 0, 12);
+      ctx.restore();
+    }
+
+    // Bottom Report & Block banner
+    ctx.fillStyle = 'rgba(244,63,94,0.16)';
+    drawRoundedRect(ctx, 26, 444, sw - 52, 108, 22);
+    ctx.fill();
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fda4af';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Block & Report Immediately', scx, 488);
+    ctx.fillStyle = '#e4e4e7';
+    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Never share password, OTP, or money', scx, 522);
+
+    ctx.fillStyle = '#10b981';
+    drawRoundedRect(ctx, 26, 578, sw - 52, 62, 18);
+    ctx.fill();
+    ctx.fillStyle = '#04120c';
+    ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('✓ Only Meta Reviews Official Appeals', scx, 616);
+  } else if (scene.visual === 'ig-restored') {
+    // Realistic Restored Instagram Profile + Animated 2FA Switches!
+    const ringGrad = ctx.createLinearGradient(scx - 54, 42, scx + 54, 150);
+    ringGrad.addColorStop(0, '#f59e0b');
+    ringGrad.addColorStop(0.5, '#ec4899');
+    ringGrad.addColorStop(1, '#8b5cf6');
+    ctx.strokeStyle = ringGrad;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(scx, 108, 56, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const avatarImg = images.brand || images.hero;
+    if (avatarImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(scx, 108, 46, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(avatarImg, scx - 46, 62, 92, 92);
+      ctx.restore();
+    }
+
+    // Verified green restored dot
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.arc(scx + 38, 146, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 18px sans-serif';
+    ctx.fillText('✓', scx + 38, 153);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 28px "Outfit", sans-serif';
+    ctx.fillText('@creator.demo', scx, 204);
+
+    // Restored badge pill
+    ctx.fillStyle = 'rgba(16,185,129,0.18)';
+    drawRoundedRect(ctx, scx - 156, 222, 312, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = '#6ee7b7';
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('✓  Review Complete · Account Active', scx, 249);
+
+    ctx.fillStyle = '#a1a1aa';
+    ctx.textAlign = 'left';
+    ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('LOCK YOUR ACCOUNT NOW', 32, 306);
+
+    const toggles = [
+      { label: 'Two-Factor Auth (2FA)', sub: 'Extra login protection', onAt: 0.14 },
+      { label: 'Remove Risky Bot Apps', sub: 'Stop auto-follow tools', onAt: 0.38 },
+      { label: 'Backup Email & Phone', sub: 'Fast future recovery', onAt: 0.62 },
+    ];
+    toggles.forEach((tg, i) => {
+      const ry = 326 + i * 96;
+      const isOn = t >= tg.onAt;
+      ctx.fillStyle = isOn ? 'rgba(16,185,129,0.13)' : 'rgba(255,255,255,0.06)';
+      drawRoundedRect(ctx, 28, ry, sw - 56, 80, 20);
+      ctx.fill();
+      ctx.strokeStyle = isOn ? 'rgba(16,185,129,0.55)' : 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(tg.label, 48, ry + 34);
+      ctx.fillStyle = isOn ? '#6ee7b7' : '#a1a1aa';
+      ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(tg.sub, 48, ry + 60);
+
+      // Crisp iOS toggle pill
+      const tw = 64;
+      const th = 36;
+      const tx = sw - 28 - tw - 18;
+      const ty = ry + 22;
+      ctx.fillStyle = isOn ? '#10b981' : '#3f3f46';
+      drawRoundedRect(ctx, tx, ty, tw, th, 18);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(isOn ? tx + tw - 18 : tx + 18, ty + 18, 13, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.fillStyle = '#71717a';
+    ctx.textAlign = 'center';
+    ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Example post-review security checklist', scx, 646);
+  }
+
+  ctx.restore();
+}
+
+function drawStandardShowcase(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -553,7 +1216,7 @@ function drawCenterShowcase(
     const rh = h - 56;
     imgs.forEach((im, i) => {
       const rx = x + 24 + i * (rw + gap);
-      const lift = Math.sin(globalTime * 2.8 + i * 1.2) * 8;
+      const lift = Math.sin(globalTime * 2.6 + i * 1.2) * 8;
       const ry = y + 28 + lift;
       ctx.save();
       drawRoundedRect(ctx, rx, ry, rw, rh, 20);
@@ -586,330 +1249,6 @@ function drawCenterShowcase(
     return;
   }
 
-  if (scene.visual === 'ig-suspended') {
-    drawPhoneFrame(ctx, x, y, w, h, '9:41', 'EXAMPLE SCREEN');
-    const px = x + 30;
-    const pw = w - 60;
-    // Soft alert shield icon circle
-    const cx = x + w / 2;
-    const shieldY = y + 98;
-    ctx.save();
-    ctx.fillStyle = 'rgba(244,63,94,0.16)';
-    ctx.beginPath();
-    ctx.arc(cx, shieldY, 34 + beatPulse * 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fb7185';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, shieldY, 20, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#fb7185';
-    ctx.font = '800 26px "Outfit", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('!', cx, shieldY + 9);
-    ctx.restore();
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 26px "Outfit", "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('We suspended your account', cx, y + 162);
-    ctx.fillStyle = '#a1a1aa';
-    ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('@your_handle · Official Notice', cx, y + 194);
-
-    // Realistic countdown chip
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    drawRoundedRect(ctx, px + 18, y + 216, pw - 36, 46, 12);
-    ctx.fill();
-    ctx.fillStyle = '#fde68a';
-    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('⏱  180 days left to appeal', cx, y + 245);
-
-    // Realistic pulsing Appeal CTA button + animated tap ripple
-    const btnY = y + 286;
-    const btnH = 58;
-    const pressScale = t > 0.55 && t < 0.72 ? 0.96 : 1;
-    ctx.save();
-    ctx.translate(cx, btnY + btnH / 2);
-    ctx.scale(pressScale, pressScale);
-    const bgBtn = ctx.createLinearGradient(-pw / 2, 0, pw / 2, 0);
-    bgBtn.addColorStop(0, '#3b82f6');
-    bgBtn.addColorStop(1, '#2563eb');
-    ctx.fillStyle = bgBtn;
-    drawRoundedRect(ctx, -(pw - 36) / 2, -btnH / 2, pw - 36, btnH, 16);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Appeal', 0, 8);
-    ctx.restore();
-
-    // Animated touch ripple over Appeal button
-    if (t > 0.45) {
-      const rp = ((t - 0.45) * 2.1) % 1;
-      ctx.save();
-      ctx.strokeStyle = `rgba(255,255,255,${(1 - rp) * 0.75})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx + 28, btnY + btnH / 2 + 4, 14 + rp * 34, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.beginPath();
-      ctx.arc(cx + 28, btnY + btnH / 2 + 4, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    return;
-  }
-
-  if (scene.visual === 'ig-email') {
-    drawPhoneFrame(ctx, x, y, w, h, '9:42', 'INBOX CHECK');
-    const px = x + 28;
-    const pw = w - 56;
-    ctx.textAlign = 'left';
-
-    // Real verified sender box
-    const okAlpha = Math.max(0.35, Math.min(1, t * 4));
-    ctx.save();
-    ctx.globalAlpha = okAlpha;
-    ctx.fillStyle = 'rgba(16,185,129,0.12)';
-    drawRoundedRect(ctx, px, y + 66, pw, 152, 20);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(16,185,129,0.65)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Avatar badge
-    ctx.fillStyle = '#10b981';
-    ctx.beginPath();
-    ctx.arc(px + 38, y + 108, 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.font = '800 20px sans-serif';
-    ctx.fillText('✓', px + 38, y + 115);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#6ee7b7';
-    ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('VERIFIED OFFICIAL SENDER', px + 70, y + 99);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('no-reply@mail.instagram.com', px + 70, y + 126);
-
-    ctx.fillStyle = '#e4e4e7';
-    ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('“Your account has been suspended”', px + 22, y + 168);
-    ctx.fillStyle = '#a1a1aa';
-    ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Open the Instagram app directly to appeal', px + 22, y + 196);
-    ctx.restore();
-
-    // Fake phishing email warning card below
-    const badAlpha = Math.max(0.2, Math.min(1, t * 3 - 0.5));
-    ctx.save();
-    ctx.globalAlpha = badAlpha;
-    ctx.fillStyle = 'rgba(244,63,94,0.12)';
-    drawRoundedRect(ctx, px, y + 236, pw, 114, 20);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(244,63,94,0.6)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = '#fda4af';
-    ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('✕  FAKE PHISHING MAIL — IGNORE', px + 22, y + 269);
-    ctx.fillStyle = '#f4f4f5';
-    ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('meta-help-unban99@gmail.com', px + 22, y + 300);
-    ctx.fillStyle = '#fb7185';
-    ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Never enter password on external links', px + 22, y + 328);
-    ctx.restore();
-    return;
-  }
-
-  if (scene.visual === 'ig-appeal') {
-    drawPhoneFrame(ctx, x, y, w, h, '9:44', 'LIVE APPEAL');
-    const px = x + 28;
-    const pw = w - 56;
-    const steps = [
-      { label: 'Confirm phone / email', sub: 'OTP verification sent', doneAt: 0.16 },
-      { label: 'Identity check', sub: 'Submitted inside official app', doneAt: 0.44 },
-      { label: 'Appeal under review', sub: 'Typical wait: 24–72 hours', doneAt: 0.7 },
-    ];
-
-    ctx.textAlign = 'left';
-    steps.forEach((st, i) => {
-      const ry = y + 72 + i * 86;
-      const done = t >= st.doneAt;
-      ctx.fillStyle = done ? 'rgba(16,185,129,0.13)' : 'rgba(255,255,255,0.05)';
-      drawRoundedRect(ctx, px, ry, pw, 72, 16);
-      ctx.fill();
-      ctx.strokeStyle = done ? 'rgba(16,185,129,0.55)' : 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = done ? '#10b981' : 'rgba(255,255,255,0.16)';
-      ctx.beginPath();
-      ctx.arc(px + 34, ry + 36, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.font = '800 18px sans-serif';
-      ctx.fillText(done ? '✓' : `${i + 1}`, px + 34, ry + 42);
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = done ? '#ffffff' : '#d4d4d8';
-      ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(st.label, px + 66, ry + 32);
-      ctx.fillStyle = done ? '#6ee7b7' : '#a1a1aa';
-      ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(st.sub, px + 66, ry + 56);
-    });
-
-    // Bottom live status bar
-    const submitted = t >= 0.7;
-    const statusG = ctx.createLinearGradient(px, 0, px + pw, 0);
-    statusG.addColorStop(0, submitted ? '#10b981' : accA);
-    statusG.addColorStop(1, submitted ? '#059669' : accB);
-    ctx.fillStyle = statusG;
-    drawRoundedRect(ctx, px, y + 328, pw, 42, 14);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      submitted ? '✓  APPEAL SUBMITTED · UNDER REVIEW' : 'SUBMITTING TO OFFICIAL REVIEW…',
-      x + w / 2,
-      y + 355
-    );
-    return;
-  }
-
-  if (scene.visual === 'ig-scam') {
-    drawPhoneFrame(ctx, x, y, w, h, '9:46', 'SCAM ALERT');
-    const px = x + 28;
-    const pw = w - 56;
-
-    // Realistic fake DM bubble
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    drawRoundedRect(ctx, px, y + 72, pw, 152, 20);
-    ctx.fill();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#a1a1aa';
-    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Unknown DM · @fake_recovery_team', px + 22, y + 104);
-    ctx.fillStyle = '#f4f4f5';
-    ctx.font = '700 22px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('“Bro ₹500 bhejo + password,', px + 22, y + 144);
-    ctx.fillText('10 min mein unban kar dunga”', px + 22, y + 178);
-
-    // Big red SCAM · BLOCK stamp animating onto the DM
-    const stampP = Math.max(0, Math.min(1, (t - 0.12) * 3.5));
-    if (stampP > 0) {
-      ctx.save();
-      ctx.translate(x + w / 2 + 24, y + 148);
-      ctx.rotate(-0.18);
-      const sScale = 1.6 - 0.6 * easeOutBack(stampP);
-      ctx.scale(sScale, sScale);
-      ctx.globalAlpha = Math.min(1, stampP * 1.4);
-      ctx.fillStyle = 'rgba(225, 29, 72, 0.92)';
-      drawRoundedRect(ctx, -110, -28, 220, 56, 12);
-      ctx.fill();
-      ctx.strokeStyle = '#fecdd3';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.font = '900 24px "Outfit", sans-serif';
-      ctx.fillText('SCAM · BLOCK', 0, 9);
-      ctx.restore();
-    }
-
-    // Safe Official Rule box below
-    ctx.fillStyle = 'rgba(16,185,129,0.14)';
-    drawRoundedRect(ctx, px, y + 244, pw, 114, 20);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(16,185,129,0.6)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#6ee7b7';
-    ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('✓  REAL RULE', px + 22, y + 279);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Only Meta reviews official appeals.', px + 22, y + 312);
-    ctx.fillStyle = '#a1a1aa';
-    ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Never share password, OTP, or money.', px + 22, y + 339);
-    return;
-  }
-
-  if (scene.visual === 'ig-restored') {
-    drawPhoneFrame(ctx, x, y, w, h, '10:02', 'SECURED');
-    const px = x + 28;
-    const pw = w - 56;
-    const cx = x + w / 2;
-
-    // Glowing emerald restored header
-    ctx.save();
-    ctx.fillStyle = 'rgba(16,185,129,0.18)';
-    ctx.beginPath();
-    ctx.arc(cx, y + 96, 30 + beatPulse * 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#10b981';
-    ctx.beginPath();
-    ctx.arc(cx, y + 96, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.font = '800 24px sans-serif';
-    ctx.fillText('✓', cx, y + 105);
-    ctx.restore();
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 24px "Outfit", sans-serif';
-    ctx.fillText('Account Restored · Lock It!', cx, y + 148);
-    ctx.fillStyle = '#6ee7b7';
-    ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Example post-review security checklist', cx, y + 174);
-
-    // 3 animated green security toggle switches
-    const toggles = [
-      { label: 'Two-Factor Auth (2FA)', onAt: 0.15 },
-      { label: 'Remove Risky Bot Apps', onAt: 0.42 },
-      { label: 'Backup Email & Phone', onAt: 0.68 },
-    ];
-    toggles.forEach((tg, i) => {
-      const ry = y + 196 + i * 56;
-      const isOn = t >= tg.onAt;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      drawRoundedRect(ctx, px, ry, pw, 46, 13);
-      ctx.fill();
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = isOn ? '#ffffff' : '#a1a1aa';
-      ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(tg.label, px + 18, ry + 29);
-
-      // Toggle pill switch
-      const swW = 48;
-      const swH = 26;
-      const swX = px + pw - swW - 14;
-      const swY = ry + 10;
-      ctx.fillStyle = isOn ? '#10b981' : '#3f3f46';
-      drawRoundedRect(ctx, swX, swY, swW, swH, 13);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(isOn ? swX + swW - 13 : swX + 13, swY + 13, 9, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    return;
-  }
-
   if (scene.visual === 'myth') {
     ctx.textAlign = 'left';
     const items = [
@@ -917,18 +1256,18 @@ function drawCenterShowcase(
       { tag: '✓  FACT', bg: 'rgba(16,185,129,0.2)', fg: '#6ee7b7', txt: bullets[1] || bullets[0] || '' },
     ];
     items.forEach((it, i) => {
-      const ry = y + 36 + i * 164;
+      const ry = y + 40 + i * 176;
       ctx.fillStyle = it.bg;
-      drawRoundedRect(ctx, x + 28, ry, w - 56, 140, 22);
+      drawRoundedRect(ctx, x + 28, ry, w - 56, 148, 22);
       ctx.fill();
       ctx.fillStyle = it.fg;
       ctx.font = '800 19px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(it.tag, x + 50, ry + 42);
+      ctx.fillText(it.tag, x + 50, ry + 44);
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 25px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
       wrapTextLines(ctx, it.txt, w - 104)
         .slice(0, 2)
-        .forEach((ln, li) => ctx.fillText(ln, x + 50, ry + 84 + li * 34));
+        .forEach((ln, li) => ctx.fillText(ln, x + 50, ry + 86 + li * 34));
     });
     return;
   }
@@ -937,20 +1276,20 @@ function drawCenterShowcase(
     ctx.textAlign = 'left';
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('LIVE ORGANIC GROWTH', x + 32, y + 52);
+    ctx.fillText('LIVE ORGANIC GROWTH', x + 32, y + 54);
 
     const num = Math.round(1240 + 890 * Math.min(1, t * 1.25));
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 50px "Outfit", sans-serif';
-    ctx.fillText(num.toLocaleString(), x + 32, y + 108);
+    ctx.fillText(num.toLocaleString(), x + 32, y + 112);
     ctx.fillStyle = '#6ee7b7';
     ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`+${num - 1240} ↑`, x + 204, y + 102);
+    ctx.fillText(`+${num - 1240} ↑`, x + 206, y + 106);
 
     const gx = x + 32;
-    const gy = y + 148;
+    const gy = y + 156;
     const gw = w - 64;
-    const gh = 190;
+    const gh = h - 208;
     const pts = [0.82, 0.72, 0.58, 0.5, 0.34, 0.22, 0.08];
     const prog = Math.min(1, t * 1.35);
     const maxI = (pts.length - 1) * prog;
@@ -999,114 +1338,83 @@ function drawCenterShowcase(
     return;
   }
 
-  // Default / Hero / Hook / Tip / Checklist / CTA / Profiles / Safety / Captions
-  // Big vibrant bullet showcase with pulsing accent icons
-  ctx.textAlign = 'left';
-  if (scene.visual === 'hero' && images.brand) {
-    ctx.save();
-    const iconS = 110 + beatPulse * 8;
-    drawRoundedRect(ctx, x + w / 2 - iconS / 2, y + 42, iconS, iconS, 28);
-    ctx.clip();
-    ctx.drawImage(images.brand, x + w / 2 - iconS / 2, y + 42, iconS, iconS);
-    ctx.restore();
+  if (scene.visual === 'cta') {
+    const cx = x + w / 2;
+    const brandImg = images.brand;
+    if (brandImg) {
+      ctx.save();
+      drawRoundedRect(ctx, cx - 50, y + 48, 100, 100, 26);
+      ctx.clip();
+      ctx.drawImage(brandImg, cx - 50, y + 48, 100, 100);
+      ctx.restore();
+    }
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 36px "Outfit", sans-serif';
-    ctx.fillText('InstaBoost Pro', x + w / 2, y + 206);
-    ctx.fillStyle = '#f4f4f5';
-    ctx.font = '600 22px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(scene.cardHighlight || '100% Free · Organic · Safe', x + w / 2, y + 250);
-    const pillG = ctx.createLinearGradient(x + w / 2 - 140, 0, x + w / 2 + 140, 0);
-    pillG.addColorStop(0, accA);
-    pillG.addColorStop(1, accB);
-    ctx.fillStyle = pillG;
-    drawRoundedRect(ctx, x + w / 2 - 140, y + 286, 280, 52, 26);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('GROW GENUINELY', x + w / 2, y + 320);
+    ctx.font = '800 34px "Outfit", sans-serif';
+    ctx.fillText(scene.cardHighlight || 'Save & Share', cx, y + 196);
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Help every creator stay safe online', cx, y + 234);
+
+    // Floating Instagram action pills
+    const actions = [
+      { icon: '♥', label: 'Like', color: '#f43f5e' },
+      { icon: '↗', label: 'Share', color: '#3b82f6' },
+      { icon: '🔖', label: 'Save', color: '#f59e0b' },
+    ];
+    const bw = (w - 84 - 24) / 3;
+    actions.forEach((a, i) => {
+      const bx = x + 42 + i * (bw + 12);
+      const lift = Math.sin(globalTime * 3 + i * 1.1) * 5;
+      const by = y + 296 + lift;
+      ctx.fillStyle = hexToRgba(a.color, 0.18);
+      drawRoundedRect(ctx, bx, by, bw, 84, 22);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(a.color, 0.65);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 26px sans-serif';
+      ctx.fillText(a.icon, bx + bw / 2, by + 38);
+      ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(a.label, bx + bw / 2, by + 66);
+    });
     return;
   }
 
-  // Animated 3-point neon action cards (super punchy & readable on mobile Reels!)
+  // Animated 3-point neon action rows
   const rows = bullets.slice(0, 3);
   rows.forEach((b, i) => {
-    const ry = y + 38 + i * 108;
-    const rowDelay = i * 0.2;
-    const rowAlpha = Math.max(0, Math.min(1, (t * 6 - rowDelay)));
+    const ry = y + 48 + i * 116;
+    const rowAlpha = Math.max(0.22, Math.min(1, t * 5.5 - i * 0.25));
     ctx.save();
-    ctx.globalAlpha = 0.2 + 0.8 * rowAlpha;
+    ctx.globalAlpha = rowAlpha;
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    drawRoundedRect(ctx, x + 26, ry, w - 52, 88, 20);
+    drawRoundedRect(ctx, x + 28, ry, w - 56, 94, 22);
     ctx.fill();
 
-    const badgeG = ctx.createLinearGradient(x + 44, ry + 18, x + 94, ry + 68);
+    const badgeG = ctx.createLinearGradient(x + 48, ry + 20, x + 98, ry + 70);
     badgeG.addColorStop(0, accA);
     badgeG.addColorStop(1, accB);
     ctx.fillStyle = badgeG;
-    drawRoundedRect(ctx, x + 44, ry + 19, 50, 50, 15);
+    drawRoundedRect(ctx, x + 48, ry + 22, 50, 50, 15);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.font = '800 22px "Outfit", sans-serif';
-    ctx.fillText(scene.visual === 'cta' ? '★' : `0${i + 1}`, x + 69, ry + 52);
+    ctx.fillText(`0${i + 1}`, x + 73, ry + 55);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 23px "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif';
     const shortB = b.length > 32 ? `${b.slice(0, 31)}…` : b;
-    ctx.fillText(shortB, x + 112, ry + 52);
+    ctx.fillText(shortB, x + 116, ry + 55);
     ctx.restore();
   });
 }
 
-function drawPhoneFrame(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  timeText: string,
-  tagText: string
-) {
-  // Subtle dark OLED screen backdrop inside the glowing card
-  ctx.save();
-  ctx.fillStyle = 'rgba(10, 10, 16, 0.92)';
-  drawRoundedRect(ctx, x + 4, y + 4, w - 8, h - 8, 28);
-  ctx.fill();
-
-  // Top mobile status bar (time left, subtle notch dot center, tag pill right)
-  ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.textAlign = 'left';
-  ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(timeText, x + 30, y + 36);
-
-  // Speaker/camera pill notch
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  drawRoundedRect(ctx, x + w / 2 - 28, y + 20, 56, 14, 7);
-  ctx.fill();
-
-  // Crisp subtle tag badge on right
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  drawRoundedRect(ctx, x + w - 156, y + 18, 128, 24, 12);
-  ctx.fill();
-  ctx.fillStyle = '#d4d4d8';
-  ctx.textAlign = 'center';
-  ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(tagText, x + w - 92, y + 34);
-
-  // Hairline divider beneath status bar
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x + 26, y + 52);
-  ctx.lineTo(x + w - 26, y + 52);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawKaraokeCaptions(
+function drawFloatingCaptions(
   ctx: CanvasRenderingContext2D,
   scriptText: string,
   W: number,
@@ -1121,39 +1429,28 @@ function drawKaraokeCaptions(
   const words = scriptText.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return;
 
-  // Show a punchy sliding chunk of words (CapCut / Alex Hormozi viral Reel style!)
-  const wordsPerPage = portrait ? 5 : 8;
-  const activeWordIdx = Math.min(
-    words.length - 1,
-    Math.floor(progress * words.length)
-  );
+  // Punchy floating CapCut-style karaoke captions — NO bulky dark box!
+  const wordsPerPage = portrait ? 4 : 7;
+  const activeWordIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
   const pageStart = Math.floor(activeWordIdx / wordsPerPage) * wordsPerPage;
   const pageWords = words.slice(pageStart, pageStart + wordsPerPage);
   const localActive = activeWordIdx - pageStart;
 
-  const boxH = portrait ? 132 : 90;
-  const boxY = H - boxH - (portrait ? 112 : 68);
-  ctx.fillStyle = 'rgba(5,5,9,0.72)';
-  drawRoundedRect(ctx, pad, boxY, W - pad * 2, boxH, 24);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  const fontSize = portrait ? 30 : 26;
-  ctx.font = `800 ${fontSize}px "Noto Sans Devanagari", "Outfit", sans-serif`;
+  const fontSize = portrait ? 38 : 30;
+  ctx.font = `900 ${fontSize}px "Outfit", "Noto Sans Devanagari", sans-serif`;
   ctx.textBaseline = 'middle';
 
-  const maxW = W - pad * 2 - 44;
-  const spaceW = ctx.measureText(' ').width + 10;
+  const maxW = W - pad * 2 - 20;
+  const spaceW = ctx.measureText(' ').width + 14;
   const wordWidths = pageWords.map((wd) => ctx.measureText(wd).width);
   const totalW =
     wordWidths.reduce((a, b) => a + b, 0) + Math.max(0, pageWords.length - 1) * spaceW;
 
-  // Scale down gently if a chunk is wider than box
   const fitScale = totalW > maxW ? maxW / totalW : 1;
+  const yCenter = portrait ? H - 150 : H - 92;
+
   ctx.save();
-  ctx.translate(W / 2, boxY + boxH / 2);
+  ctx.translate(W / 2, yCenter);
   ctx.scale(fitScale, fitScale);
 
   let curX = -totalW / 2;
@@ -1161,18 +1458,30 @@ function drawKaraokeCaptions(
     const ww = wordWidths[idx];
     const isActive = idx === localActive;
     if (isActive) {
-      const pg = ctx.createLinearGradient(curX - 10, -24, curX + ww + 10, 24);
+      const pg = ctx.createLinearGradient(curX - 12, -26, curX + ww + 12, 26);
       pg.addColorStop(0, accA);
       pg.addColorStop(1, accB);
+      ctx.save();
+      ctx.shadowColor = hexToRgba(accA, 0.72);
+      ctx.shadowBlur = 22;
       ctx.fillStyle = pg;
-      drawRoundedRect(ctx, curX - 10, -fontSize * 0.85, ww + 20, fontSize * 1.7, 14);
+      drawRoundedRect(ctx, curX - 12, -fontSize * 0.72, ww + 24, fontSize * 1.44, 15);
       ctx.fill();
+      ctx.restore();
       ctx.fillStyle = pillText;
+      ctx.textAlign = 'left';
+      ctx.fillText(wd, curX, 2);
     } else {
-      ctx.fillStyle = idx < localActive ? '#ffffff' : 'rgba(255,255,255,0.62)';
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
+      ctx.textAlign = 'left';
+      ctx.strokeText(wd, curX, 2);
+      ctx.fillStyle = idx < localActive ? '#ffffff' : 'rgba(255,255,255,0.82)';
+      ctx.fillText(wd, curX, 2);
+      ctx.restore();
     }
-    ctx.textAlign = 'left';
-    ctx.fillText(wd, curX, 2);
     curX += ww + spaceW;
   });
 
