@@ -17,6 +17,7 @@ import { BRAND_ICON_IMAGE, COVER_OPTIONS, HERO_IMAGE } from '../data/content';
 import { VIDEO_TEMPLATES, type VideoScene, type VideoTemplate } from '../data/videoTemplates';
 import type { Language } from '../types';
 import { splitAudioBufferByScripts } from '../utils/audioSplit';
+import { buildLocalReelTemplate } from '../utils/reelScriptBuilder';
 import {
   createBackgroundMusic,
   type MusicController,
@@ -296,11 +297,19 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        const localTpl = buildLocalReelTemplate(topic);
+        setTemplates((prev) => [localTpl, ...prev]);
+        applyTemplate(localTpl, voiceLang);
+        setCustomTopic('');
         setCustomError(
-          (data as { error?: string }).error ||
-            (isHi
-              ? 'नया वीडियो बनाने में समस्या आई। कृपया फिर प्रयास करें।'
-              : 'Unable to create custom video script. Please try again.')
+          isHi
+            ? 'AI सर्वर की API key अभी सक्रिय नहीं है — इसलिए फ़्री स्मार्ट टेम्पलेट से आपका वीडियो तुरंत बना दिया गया है!'
+            : 'AI key unavailable right now — created your video using our free smart template!'
+        );
+        onToast(
+          isHi
+            ? 'फ़्री स्मार्ट टेम्पलेट से वीडियो तैयार है! अब प्रीव्यू दबाएं।'
+            : 'Video ready with smart template! Press Preview to watch.'
         );
         return;
       }
@@ -314,10 +323,14 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
           : 'New Instagram Reel ready! Press Preview or Export Video.'
       );
     } catch {
+      const localTpl = buildLocalReelTemplate(topic);
+      setTemplates((prev) => [localTpl, ...prev]);
+      applyTemplate(localTpl, voiceLang);
+      setCustomTopic('');
       setCustomError(
         isHi
-          ? 'नेटवर्क या सर्वर त्रुटि। थोड़ी देर बाद कोशिश करें।'
-          : 'Network error while creating custom video.'
+          ? 'ऑफ़लाइन/सर्वर समस्या — फ़्री स्मार्ट टेम्पलेट से आपका वीडियो तैयार कर दिया गया है!'
+          : 'Server unavailable — created your video with our free smart template!'
       );
     } finally {
       setCreatingCustom(false);
@@ -1376,7 +1389,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
           </button>
         </form>
         {customError && (
-          <p className="text-xs text-rose-400" role="alert">
+          <p className="text-xs text-amber-300 leading-relaxed" role="status">
             {customError}
           </p>
         )}
