@@ -130,14 +130,17 @@ app.post('/api/generate-voiceover', async (req, res) => {
     const body = req.body ?? {};
     // Allow full 6-scene video script in a single TTS request to conserve Free Tier quota.
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 3600) : '';
-    const language = body.language === 'en' ? 'en-US' : 'hi-IN';
+    const langMode = body.language === 'en' ? 'en' : body.language === 'hinglish' ? 'hinglish' : 'hi';
+    const language = langMode === 'en' ? 'en-US' : 'hi-IN';
     const voice = typeof body.voice === 'string' && ALLOWED_VOICES.has(body.voice) ? body.voice : 'Kore';
     const style =
       typeof body.style === 'string' && body.style.trim()
-        ? body.style.trim().slice(0, 140)
-        : language === 'hi-IN'
-          ? 'Warm, energetic, clear Indian creator tutorial narrator speaking natural Hindi with brief pauses between paragraphs'
-          : 'Warm, energetic, clear mobile app tutorial narrator with brief pauses between paragraphs';
+        ? body.style.trim().slice(0, 240)
+        : langMode === 'hinglish'
+          ? 'Soft, aesthetic, warm Indian creator voice speaking natural modern Hinglish (Hindi mixed with clear English words) like a calm late-night podcast storyteller; gentle breath, smooth pacing, and brief thoughtful pauses between paragraphs'
+          : langMode === 'hi'
+            ? 'Soft, aesthetic, warm Indian creator voice like a calm late-night podcast storyteller; natural conversational Hindi with gentle breath, smooth pacing, and brief thoughtful pauses between paragraphs'
+            : 'Soft, aesthetic, warm studio-podcast creator voice; natural conversational delivery with gentle emotion, smooth pacing, and brief thoughtful pauses between paragraphs';
 
     if (!text) {
       res.status(400).json({ error: 'Voiceover script text is required.' });
@@ -325,7 +328,7 @@ app.post('/api/generate-reel-script', async (req, res) => {
 
     const body = req.body ?? {};
     const topic = typeof body.topic === 'string' ? body.topic.trim().slice(0, 160) : '';
-    const language = body.language === 'en' ? 'en' : 'hi';
+    const language = body.language === 'en' ? 'en' : body.language === 'hinglish' ? 'hinglish' : 'hi';
 
     if (!topic) {
       res.status(400).json({ error: 'Please enter a topic for your Instagram Reel video.' });
@@ -333,11 +336,11 @@ app.post('/api/generate-reel-script', async (req, res) => {
     }
 
     const systemInstruction =
-      'You write punchy, high-retention 6-scene Instagram Reel video scripts for Indian creators. Keep titles short (max 5 words), bullets super concise (3 bullets per scene, max 6 words each), and voiceover scripts natural, warm, and conversational (1-2 crisp sentences per scene, ideal for 6-8 seconds of TTS narration). Never promise guaranteed followers or mention bots.';
+      'You write punchy, high-retention 6-scene Instagram Reel video scripts for Indian creators. Keep titles short (max 5 words), bullets super concise (3 bullets per scene, max 6 words each), and voiceover scripts natural, warm, and conversational (1-2 crisp sentences per scene, ideal for 6-8 seconds of aesthetic TTS narration). Never promise guaranteed followers or mention bots.';
 
     const prompt = `Create a fresh 6-scene Instagram Reel video script about: "${topic}".
-Return BOTH Hindi (natural modern Devanagari) and English for every scene's title, bullets, and narration script so the creator can switch languages anytime.
-Primary audience language: ${language === 'hi' ? 'Hindi (Devanagari)' : 'English'}.
+Return Hindi (natural Devanagari), English, AND natural Hinglish (Roman script Hindi + English mix) for every scene's title, bullets, and narration script.
+Primary audience language: ${language === 'hinglish' ? 'Hinglish (Roman letters, natural Indian creator tone)' : language === 'hi' ? 'Hindi (Devanagari)' : 'English'}.
 Use scene 1 as an attention-grabbing hook, scenes 2-5 as actionable points, and scene 6 as a clear Save/Share/Follow CTA.
 Choose visual from: "hook", "tip", "checklist", "myth", "captions", "tracker", "cta".`;
 
@@ -365,10 +368,13 @@ Choose visual from: "hook", "tip", "checklist", "myth", "captions", "tracker", "
                   kicker: { type: 'string' },
                   titleHi: { type: 'string' },
                   titleEn: { type: 'string' },
+                  titleHinglish: { type: 'string' },
                   bulletsHi: { type: 'array', items: { type: 'string' } },
                   bulletsEn: { type: 'array', items: { type: 'string' } },
+                  bulletsHinglish: { type: 'array', items: { type: 'string' } },
                   scriptHi: { type: 'string' },
                   scriptEn: { type: 'string' },
+                  scriptHinglish: { type: 'string' },
                   visual: { type: 'string' },
                   cardLabel: { type: 'string' },
                   cardHighlight: { type: 'string' },
@@ -377,10 +383,13 @@ Choose visual from: "hook", "tip", "checklist", "myth", "captions", "tracker", "
                   'kicker',
                   'titleHi',
                   'titleEn',
+                  'titleHinglish',
                   'bulletsHi',
                   'bulletsEn',
+                  'bulletsHinglish',
                   'scriptHi',
                   'scriptEn',
+                  'scriptHinglish',
                   'visual',
                 ],
               },
@@ -412,14 +421,19 @@ Choose visual from: "hook", "tip", "checklist", "myth", "captions", "tracker", "
       kicker: typeof sc.kicker === 'string' ? sc.kicker.slice(0, 40) : `Scene ${idx + 1}`,
       titleHi: typeof sc.titleHi === 'string' ? sc.titleHi.slice(0, 80) : topic,
       titleEn: typeof sc.titleEn === 'string' ? sc.titleEn.slice(0, 80) : topic,
+      titleHinglish: typeof sc.titleHinglish === 'string' ? sc.titleHinglish.slice(0, 80) : undefined,
       bulletsHi: Array.isArray(sc.bulletsHi)
         ? sc.bulletsHi.filter((b): b is string => typeof b === 'string' && b.trim().length > 0).slice(0, 3)
         : [],
       bulletsEn: Array.isArray(sc.bulletsEn)
         ? sc.bulletsEn.filter((b): b is string => typeof b === 'string' && b.trim().length > 0).slice(0, 3)
         : [],
+      bulletsHinglish: Array.isArray(sc.bulletsHinglish)
+        ? sc.bulletsHinglish.filter((b): b is string => typeof b === 'string' && b.trim().length > 0).slice(0, 3)
+        : undefined,
       scriptHi: typeof sc.scriptHi === 'string' ? sc.scriptHi.slice(0, 420) : '',
       scriptEn: typeof sc.scriptEn === 'string' ? sc.scriptEn.slice(0, 420) : '',
+      scriptHinglish: typeof sc.scriptHinglish === 'string' ? sc.scriptHinglish.slice(0, 420) : undefined,
       fallbackDuration: 7.5,
       visual:
         typeof sc.visual === 'string' && allowedVisuals.has(sc.visual)

@@ -37,12 +37,58 @@ interface PromoVideoTabProps {
 
 type VideoFormat = '9:16' | '16:9';
 type VoiceName = 'Kore' | 'Puck' | 'Zephyr' | 'Charon';
+type VoiceLang = 'hinglish' | 'hi' | 'en';
+type VoiceVibe = 'aesthetic' | 'storyteller' | 'hype' | 'calm';
 
 const VOICE_OPTIONS: { id: VoiceName; label: string }[] = [
-  { id: 'Kore', label: 'Kore · Warm' },
+  { id: 'Kore', label: 'Kore · Soft Aesthetic' },
+  { id: 'Zephyr', label: 'Zephyr · Warm Studio' },
+  { id: 'Charon', label: 'Charon · Deep Calm' },
   { id: 'Puck', label: 'Puck · Energetic' },
-  { id: 'Zephyr', label: 'Zephyr · Friendly' },
-  { id: 'Charon', label: 'Charon · Calm' },
+];
+
+const VOICE_VIBES: {
+  id: VoiceVibe;
+  labelHi: string;
+  labelEn: string;
+  prompt: (lang: VoiceLang) => string;
+}[] = [
+  {
+    id: 'aesthetic',
+    labelHi: 'एस्थेटिक सॉफ्ट',
+    labelEn: 'Aesthetic Soft',
+    prompt: (lang) =>
+      lang === 'hinglish'
+        ? 'Soft, aesthetic, warm Indian creator voice speaking natural modern Hinglish like a late-night studio podcast; gentle breath, emotional warmth, smooth pacing, and soft pauses between paragraphs'
+        : lang === 'hi'
+          ? 'Soft, aesthetic, warm Indian creator voice like a late-night studio podcast; natural conversational Hindi with gentle breath, smooth pacing, and thoughtful pauses between paragraphs'
+          : 'Soft, aesthetic, warm studio-podcast creator voice with gentle breath, smooth cinematic pacing, and soft pauses between paragraphs',
+  },
+  {
+    id: 'storyteller',
+    labelHi: 'स्टोरीटेलर',
+    labelEn: 'Storyteller',
+    prompt: (lang) =>
+      lang === 'hinglish'
+        ? 'Calm, authentic Indian storyteller speaking realistic Hinglish with reassuring emotion, subtle suspense pauses, and natural conversational cadence like helping a close friend recover their account'
+        : 'Authentic, calm, reassuring storyteller with subtle emotional pauses and realistic conversational warmth',
+  },
+  {
+    id: 'hype',
+    labelHi: 'क्रिएटर एनर्जी',
+    labelEn: 'Energetic Reel',
+    prompt: (lang) =>
+      lang === 'hinglish'
+        ? 'Confident, upbeat Indian Instagram creator speaking crisp modern Hinglish with engaging hook energy and clean diction'
+        : 'Confident, upbeat Instagram creator narrator with crisp diction and lively engaging pacing',
+  },
+  {
+    id: 'calm',
+    labelHi: 'शांत गाइड',
+    labelEn: 'Calm Guide',
+    prompt: () =>
+      'Gentle, trustworthy, slow-paced step-by-step tutorial guide with crystal clear pronunciation and comforting tone',
+  },
 ];
 
 const MOOD_OPTIONS: { id: MusicMood; labelHi: string; labelEn: string }[] = [
@@ -51,28 +97,44 @@ const MOOD_OPTIONS: { id: MusicMood; labelHi: string; labelEn: string }[] = [
   { id: 'ambient', labelHi: 'सॉफ्ट एम्बिएंट', labelEn: 'Soft Ambient' },
 ];
 
+function getSceneScript(scene: VideoScene, lang: VoiceLang): string {
+  if (lang === 'hinglish') return scene.scriptHinglish || scene.scriptEn;
+  if (lang === 'hi') return scene.scriptHi;
+  return scene.scriptEn;
+}
+
+function getSceneTitle(scene: VideoScene, lang: VoiceLang): string {
+  if (lang === 'hinglish') return scene.titleHinglish || scene.titleEn;
+  if (lang === 'hi') return scene.titleHi;
+  return scene.titleEn;
+}
+
+const DEFAULT_TEMPLATE =
+  VIDEO_TEMPLATES.find((t) => t.id === 'account-suspended') ?? VIDEO_TEMPLATES[0];
+
 export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast }) => {
   const isHi = language === 'hi';
 
   const [templates, setTemplates] = useState<VideoTemplate[]>(VIDEO_TEMPLATES);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(VIDEO_TEMPLATES[0].id);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(DEFAULT_TEMPLATE.id);
   const activeTemplate =
     templates.find((t) => t.id === selectedTemplateId) ?? templates[0];
   const scenes = activeTemplate.scenes;
 
   const [format, setFormat] = useState<VideoFormat>('9:16');
   const [themeId, setThemeId] = useState<ReelThemeId>('neon');
-  const [voice, setVoice] = useState<VoiceName>(VIDEO_TEMPLATES[0].defaultVoice);
-  const [voiceLang, setVoiceLang] = useState<'hi' | 'en'>('hi');
-  const [musicMood, setMusicMood] = useState<MusicMood>(VIDEO_TEMPLATES[0].defaultMood);
-  const [musicVolume, setMusicVolume] = useState(0.26);
+  const [voice, setVoice] = useState<VoiceName>(DEFAULT_TEMPLATE.defaultVoice);
+  const [voiceVibe, setVoiceVibe] = useState<VoiceVibe>('aesthetic');
+  const [voiceLang, setVoiceLang] = useState<VoiceLang>('hinglish');
+  const [musicMood, setMusicMood] = useState<MusicMood>(DEFAULT_TEMPLATE.defaultMood);
+  const [musicVolume, setMusicVolume] = useState(0.24);
   const [musicMuted, setMusicMuted] = useState(false);
   const [imagesLoadedTick, setImagesLoadedTick] = useState(0);
 
   const [scripts, setScripts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(VIDEO_TEMPLATES[0].scenes.map((s) => [s.id, s.scriptHi]))
+    Object.fromEntries(DEFAULT_TEMPLATE.scenes.map((s) => [s.id, getSceneScript(s, 'hinglish')]))
   );
-  const [editingSceneId, setEditingSceneId] = useState<string>(VIDEO_TEMPLATES[0].scenes[0].id);
+  const [editingSceneId, setEditingSceneId] = useState<string>(DEFAULT_TEMPLATE.scenes[0].id);
 
   // Custom AI Reel generator state
   const [customTopic, setCustomTopic] = useState('');
@@ -115,7 +177,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     sceneIndex: 0,
     sceneStartTime: 0,
     totalStartTime: 0,
-    totalDuration: VIDEO_TEMPLATES[0].scenes.reduce((acc, s) => acc + s.fallbackDuration, 0),
+    totalDuration: DEFAULT_TEMPLATE.scenes.reduce((acc, s) => acc + s.fallbackDuration, 0),
   });
 
   // Preload images for crisp canvas drawing
@@ -209,16 +271,14 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
   }, [stopPlayback]);
 
   const applyTemplate = useCallback(
-    (tpl: VideoTemplate, langOverride?: 'hi' | 'en') => {
+    (tpl: VideoTemplate, langOverride?: VoiceLang) => {
       stopPlayback(false);
       const targetLang = langOverride ?? voiceLang;
       setSelectedTemplateId(tpl.id);
       setMusicMood(tpl.defaultMood);
       setVoice(tpl.defaultVoice);
       setScripts(
-        Object.fromEntries(
-          tpl.scenes.map((s) => [s.id, targetLang === 'hi' ? s.scriptHi : s.scriptEn])
-        )
+        Object.fromEntries(tpl.scenes.map((s) => [s.id, getSceneScript(s, targetLang)]))
       );
       setEditingSceneId(tpl.scenes[0].id);
       setActiveSceneIndex(0);
@@ -231,13 +291,11 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     [stopPlayback, voiceLang]
   );
 
-  const handleVoiceLangChange = (nextLang: 'hi' | 'en') => {
+  const handleVoiceLangChange = (nextLang: VoiceLang) => {
     stopPlayback(false);
     setVoiceLang(nextLang);
     setScripts(
-      Object.fromEntries(
-        scenes.map((s) => [s.id, nextLang === 'hi' ? s.scriptHi : s.scriptEn])
-      )
+      Object.fromEntries(scenes.map((s) => [s.id, getSceneScript(s, nextLang)]))
     );
     audioBuffersRef.current = {};
     setReadyAudioIds(new Set());
@@ -305,6 +363,9 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
       setGeneratingSceneId(sceneId);
       setGenError(null);
       try {
+        const vibePrompt = (VOICE_VIBES.find((v) => v.id === voiceVibe) ?? VOICE_VIBES[0]).prompt(
+          voiceLang
+        );
         const res = await fetch('/api/generate-voiceover', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -312,6 +373,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
             text,
             language: voiceLang,
             voice,
+            style: vibePrompt,
           }),
         });
         if (!res.ok) {
@@ -354,7 +416,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         setGeneratingSceneId(null);
       }
     },
-    [ensureAudioContext, isHi, scripts, voice, voiceLang]
+    [ensureAudioContext, isHi, scripts, voice, voiceLang, voiceVibe]
   );
 
   // Batch all missing scenes into ONE single TTS API call (6x fewer quota requests).
@@ -373,6 +435,9 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     setGeneratingAll(true);
     setGenError(null);
     try {
+      const vibePrompt = (VOICE_VIBES.find((v) => v.id === voiceVibe) ?? VOICE_VIBES[0]).prompt(
+        voiceLang
+      );
       const res = await fetch('/api/generate-voiceover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -380,6 +445,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
           text: combinedText,
           language: voiceLang,
           voice,
+          style: vibePrompt,
         }),
       });
       if (!res.ok) {
@@ -430,7 +496,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
     } finally {
       setGeneratingAll(false);
     }
-  }, [ensureAudioContext, generateVoiceForScene, isHi, scenes, scripts, voice, voiceLang]);
+  }, [ensureAudioContext, generateVoiceForScene, isHi, scenes, scripts, voice, voiceLang, voiceVibe]);
 
   const handleGenerateAllVoices = async () => {
     if (generatingAll) return;
@@ -553,13 +619,20 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         const text = (scripts[sceneId] || '').trim();
         if (!text) return;
         const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = voiceLang === 'hi' ? 'hi-IN' : 'en-IN';
-        utter.rate = 0.98;
+        utter.lang = voiceLang === 'en' ? 'en-IN' : 'hi-IN';
+        utter.rate = voiceVibe === 'hype' ? 1.0 : 0.91;
+        utter.pitch = voiceVibe === 'aesthetic' || voiceVibe === 'storyteller' ? 0.96 : 1.0;
         const voices = window.speechSynthesis.getVoices();
-        const match = voices.find((v) =>
-          v.lang.toLowerCase().startsWith(voiceLang === 'hi' ? 'hi' : 'en')
-        );
-        if (match) utter.voice = match;
+        const preferred =
+          voiceLang === 'en'
+            ? voices.find((v) => /neerja|heera|google.*india|en-in/i.test(`${v.name} ${v.lang}`)) ||
+              voices.find((v) => v.lang.toLowerCase().startsWith('en'))
+            : voices.find((v) =>
+                /swara|google\s*हिन्दी|google\s*hindi|lekha|neerja|heera/i.test(v.name)
+              ) ||
+              voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
+              voices.find((v) => v.lang.toLowerCase().includes('in'));
+        if (preferred) utter.voice = preferred;
         utter.onstart = () => musicCtrlRef.current?.setDucking(true);
         utter.onend = () => musicCtrlRef.current?.setDucking(false);
         utter.onerror = () => musicCtrlRef.current?.setDucking(false);
@@ -569,7 +642,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
 
       musicCtrlRef.current?.setDucking(false);
     },
-    [scripts, voiceLang]
+    [scripts, voiceLang, voiceVibe]
   );
 
   const startPlayback = async (
@@ -638,7 +711,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `InstaBoost-${activeTemplate.id}-${voiceLang === 'hi' ? 'Hindi' : 'English'}-${format === '9:16' ? 'Reel' : 'Wide'}.webm`;
+        a.download = `InstaBoost-${activeTemplate.id}-${voiceLang === 'hinglish' ? 'Hinglish' : voiceLang === 'hi' ? 'Hindi' : 'English'}-${format === '9:16' ? 'Reel' : 'Wide'}.webm`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1004,12 +1077,23 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
               <div className="inline-flex p-1 rounded-xl bg-zinc-950 border border-zinc-800">
                 <button
                   type="button"
+                  onClick={() => handleVoiceLangChange('hinglish')}
+                  className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer ${
+                    voiceLang === 'hinglish'
+                      ? 'bg-zinc-800 text-white'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Hinglish
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleVoiceLangChange('hi')}
                   className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer ${
                     voiceLang === 'hi' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  हिंदी (Hindi)
+                  हिंदी
                 </button>
                 <button
                   type="button"
@@ -1038,6 +1122,28 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Aesthetic Voice Vibe Picker */}
+            <div className="flex flex-wrap gap-2">
+              {VOICE_VIBES.map((vb) => (
+                <button
+                  key={vb.id}
+                  type="button"
+                  onClick={() => {
+                    setVoiceVibe(vb.id);
+                    audioBuffersRef.current = {};
+                    setReadyAudioIds(new Set());
+                  }}
+                  className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                    voiceVibe === vb.id
+                      ? 'bg-pink-500/20 text-pink-200 border border-pink-500/50'
+                      : 'bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700'
+                  }`}
+                >
+                  {isHi ? vb.labelHi : vb.labelEn}
+                </button>
+              ))}
             </div>
 
             {genError && (
@@ -1161,7 +1267,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
                       {hasAudio && <Check className="w-3.5 h-3.5 text-pink-400" />}
                     </div>
                     <p className="text-xs font-medium truncate">
-                      {voiceLang === 'hi' ? scene.titleHi : scene.titleEn}
+                      {getSceneTitle(scene, voiceLang)}
                     </p>
                   </button>
                 );
@@ -1172,8 +1278,7 @@ export const PromoVideoTab: React.FC<PromoVideoTabProps> = ({ language, onToast 
               <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="scene-script" className="text-xs font-medium text-zinc-300">
-                    {editingScene.step} ·{' '}
-                    {voiceLang === 'hi' ? editingScene.titleHi : editingScene.titleEn}
+                    {editingScene.step} · {getSceneTitle(editingScene, voiceLang)}
                   </label>
                   <button
                     type="button"

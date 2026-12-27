@@ -11,7 +11,12 @@ export type SceneVisual =
   | 'hook'
   | 'myth'
   | 'checklist'
-  | 'cta';
+  | 'cta'
+  | 'ig-suspended'
+  | 'ig-email'
+  | 'ig-appeal'
+  | 'ig-scam'
+  | 'ig-restored';
 
 export interface VideoScene {
   id: string;
@@ -19,10 +24,13 @@ export interface VideoScene {
   kicker: string;
   titleHi: string;
   titleEn: string;
+  titleHinglish?: string;
   bulletsHi: string[];
   bulletsEn: string[];
+  bulletsHinglish?: string[];
   scriptHi: string;
   scriptEn: string;
+  scriptHinglish?: string;
   fallbackDuration: number;
   visual: SceneVisual;
   cardLabel?: string;
@@ -819,115 +827,141 @@ export const VIDEO_TEMPLATES: VideoTemplate[] = [
   },
   {
     id: 'account-suspended',
-    badgeHi: 'सेफ़्टी गाइड',
-    badgeEn: 'Account Help',
-    nameHi: 'अकाउंट सस्पेंड हो तो क्या करें',
-    nameEn: 'Account Suspended? Fix Steps',
-    descHi: 'इंस्टाग्राम अकाउंट सस्पेंड होने पर सुरक्षित रिकवरी के आधिकारिक कदम।',
-    descEn: 'Official safe steps to appeal and protect a suspended Instagram account.',
-    defaultMood: 'ambient',
-    defaultVoice: 'Charon',
+    badgeHi: 'असली गाइड',
+    badgeEn: 'Real Flow',
+    nameHi: 'सस्पेंड ID रिकवरी (लाइव फ्लो)',
+    nameEn: 'ID Unban Appeal (Live Flow)',
+    descHi: 'असली मोबाइल स्क्रीन वॉकथ्रू के साथ सस्पेंड अकाउंट अपील करने का सही और सुरक्षित तरीका।',
+    descEn: 'Realistic step-by-step phone walkthrough of the official Instagram appeal & recovery flow.',
+    defaultMood: 'lofi',
+    defaultVoice: 'Kore',
     accent: ['#f43f5e', '#fb923c'],
     scenes: [
       {
         id: 'as-1',
         step: '01',
-        kicker: 'Emergency Guide',
-        titleHi: 'अकाउंट सस्पेंड हो जाए तो क्या करें?',
-        titleEn: 'Account Suspended? Do This',
-        bulletsHi: ['घबराएं नहीं, शांत रहें', 'फेक रिकवरी वालों से बचें', 'सही आधिकारिक स्टेप्स जानें'],
-        bulletsEn: ['Stay calm, do not panic', 'Avoid fake recovery agents', 'Follow official appeal steps'],
+        kicker: 'Real Recovery Flow',
+        titleHi: 'अचानक ID सस्पेंड हो गई?',
+        titleEn: 'Account Suddenly Suspended?',
+        titleHinglish: 'Achanak ID Suspend Ho Gayi?',
+        bulletsHi: ['रुकिए… बिल्कुल मत घबराएं', '180 दिन का अपील टाइम मिलता है', 'सीधे स्क्रीन पर स्टेप्स देखें'],
+        bulletsEn: ['Stay calm, do not panic', '180 days to submit appeal', 'Follow the exact screen flow'],
+        bulletsHinglish: ['Rukiye… bilkul mat ghabrao', '180 days appeal window milti hai', 'Screen par real steps dekho'],
         scriptHi:
-          'अचानक इंस्टाग्राम अकाउंट सस्पेंड हो गया? घबराएं बिल्कुल नहीं! इस वीडियो में देखिए अकाउंट वापस पाने के सही, आधिकारिक और बिल्कुल सुरक्षित तरीके।',
+          'रुकिए… अगर आपकी इंस्टाग्राम आईडी अचानक सस्पेंड हो गई है, तो बिल्कुल मत घबराएं। स्क्रीन पर देखिए — बिल्कुल असली ऑफ़िशियल अपील प्रोसेस, स्टेप बाय स्टेप।',
         scriptEn:
-          'Did your Instagram account suddenly get suspended? Do not panic! Follow these official, safe steps to appeal and protect your profile.',
-        fallbackDuration: 7.2,
-        visual: 'hook',
-        cardLabel: 'RECOVERY ALERT',
-        cardHighlight: 'Do Not Panic',
+          'Pause for a second… if your Instagram account suddenly got suspended, do not panic. Watch this realistic step-by-step walkthrough of the official appeal process.',
+        scriptHinglish:
+          'Ruko… agar aapki Instagram ID achanak suspend ho gayi hai, toh bilkul mat ghabrao. Screen par dekho — ekdum real official appeal process, step by step.',
+        fallbackDuration: 7.8,
+        visual: 'ig-suspended',
+        cardLabel: 'OFFICIAL NOTICE',
+        cardHighlight: '180 Days Left',
       },
       {
         id: 'as-2',
         step: '02',
-        kicker: 'Step 01 · Check Reason',
-        titleHi: 'ईमेल और ऐप नोटिस पढ़ें',
-        titleEn: 'Check App Notice & Email',
-        bulletsHi: ['असली इंस्टाग्राम ईमेल देखें', 'नियम उल्लंघन का कारण समझें', 'फिशिंग लिंक पर क्लिक न करें'],
-        bulletsEn: ['Read official Meta email', 'Note the exact policy reason', 'Never click shady links'],
+        kicker: 'Step 01 · Official Mail',
+        titleHi: 'पहले असली Meta ईमेल जांचें',
+        titleEn: 'Check The Real Meta Email',
+        titleHinglish: 'Pehle Real Meta Email Check Karo',
+        bulletsHi: ['सेंडर @mail.instagram.com देखें', 'सस्पेंड होने का असली कारण पढ़ें', 'फ़र्जी लिंक पर कभी टैप न करें'],
+        bulletsEn: ['Verify @mail.instagram.com', 'Read the exact notice reason', 'Ignore fake phishing links'],
+        bulletsHinglish: ['Sender @mail.instagram.com dekho', 'Exact suspend reason padho', 'Fake links par tap mat karo'],
         scriptHi:
-          'कदम एक: ऐप खोलते ही दिखने वाला नोटिस और अपने रजिस्टर्ड ईमेल का असली संदेश पढ़ें। किसी भी अनजान लिंक या मैसेज पर कभी क्लिक न करें।',
+          'सबसे पहले अपना ईमेल खोलें और सेंडर एड्रेस ध्यान से देखें — असली मेल हमेशा mail dot instagram dot com से ही आता है। किसी अनजान लिंक को बिल्कुल न छुएं।',
         scriptEn:
-          'Step one: read the exact notice inside the Instagram app and check your linked email. Always verify it is officially from Instagram before clicking anything.',
-        fallbackDuration: 7.6,
-        visual: 'checklist',
-        cardLabel: 'CHECK FIRST',
-        cardHighlight: 'Verify Official Email',
+          'First, open your email inbox and check the sender address carefully. Genuine notices come from mail dot instagram dot com — never tap suspicious links.',
+        scriptHinglish:
+          'Sabse pehle apna inbox kholo aur sender check karo. Real mail hamesha mail dot instagram dot com se aata hai… kisi fake link par bilkul click mat karna.',
+        fallbackDuration: 8.2,
+        visual: 'ig-email',
+        cardLabel: 'VERIFIED INBOX',
+        cardHighlight: 'Official Sender',
       },
       {
         id: 'as-3',
         step: '03',
-        kicker: 'Step 02 · Official Appeal',
+        kicker: 'Step 02 · Live Appeal',
         titleHi: 'ऐप से ही अपील सबमिट करें',
-        titleEn: 'Submit An Official Appeal',
-        bulletsHi: ['Appeal बटन पर टैप करें', 'फ़ोन नंबर/ईमेल से वेरिफ़ाई करें', 'साफ़ और सच्ची जानकारी भेजें'],
-        bulletsEn: ['Tap Appeal inside the app', 'Complete SMS / email check', 'Submit clear, honest info'],
+        titleEn: 'Submit Appeal In The App',
+        titleHinglish: 'App Se Seedha Appeal Bhejo',
+        bulletsHi: ['Appeal बटन पर टैप करें', 'OTP और पहचान वेरिफ़ाई करें', 'रिव्यू स्टेटस शांत मन से देखें'],
+        bulletsEn: ['Tap Appeal inside Instagram', 'Verify email & phone code', 'Track official review status'],
+        bulletsHinglish: ['Appeal button par tap karo', 'OTP & identity verify karo', 'Status: Official review'],
         scriptHi:
-          'कदम दो: स्क्रीन पर दिख रहे अपील बटन पर टैप करें। मांगी गई पहचान प्रक्रिया पूरी करें और शांत भाषा में अपना असली कारण बताएं।',
+          'अब स्क्रीन पर दिख रहे अपील बटन पर टैप करें। अपना फ़ोन नंबर या ईमेल वेरिफ़ाई करें, साफ़ और सच्ची जानकारी भेजें… और आपकी रिक्वेस्ट सीधे ऑफ़िशियल रिव्यू में चली जाती है।',
         scriptEn:
-          'Step two: tap the Appeal button directly inside Instagram, verify your phone or email if asked, and submit accurate details calmly.',
-        fallbackDuration: 7.4,
-        visual: 'tip',
-        cardLabel: 'OFFICIAL FLOW',
-        cardHighlight: 'Appeal In-App Only',
+          'Now tap Appeal right inside the app. Verify your phone or email, confirm your identity honestly… and your request goes straight into official review.',
+        scriptHinglish:
+          'Ab screen par dikh rahe Appeal button par tap karo. Apna OTP aur email verify karo, honest details submit karo… aur aapki ID seedha official review mein chali jaati hai.',
+        fallbackDuration: 8.4,
+        visual: 'ig-appeal',
+        cardLabel: 'SUBMITTED',
+        cardHighlight: 'Under Review',
       },
       {
         id: 'as-4',
         step: '04',
-        kicker: 'Step 03 · Avoid Scams',
-        titleHi: 'रिकवरी स्कैम से सावधान रहें',
-        titleEn: 'Beware Recovery Scammers',
-        bulletsHi: ['मिथक: पैसे देकर कोई अनबैन कर देगा', 'सच: सिर्फ Meta रिव्यू से खुलता है', 'पासवर्ड किसी को भी न दें'],
-        bulletsEn: ['Myth: paid agents unban pages', 'Fact: only Meta reviews appeals', 'Never share your password'],
+        kicker: 'Step 03 · Scam Alert',
+        titleHi: 'पैसे मांगने वाले ठगों से बचें',
+        titleEn: 'Block Paid Unban Scammers',
+        titleHinglish: 'Paid Unban Scammers Se Bacho',
+        bulletsHi: ['“₹500 में अनबैन” बिल्कुल फ़र्ज़ी', 'पासवर्ड या OTP किसी को न दें', 'सिर्फ़ Meta रिव्यू ही असली रास्ता'],
+        bulletsEn: ['Paid DM offers are scams', 'Never share password or OTP', 'Only Meta reviews appeals'],
+        bulletsHinglish: ['"₹500 mein unban" total fake', 'Password ya OTP kisi ko mat do', 'Sirf Meta review real hai'],
         scriptHi:
-          'बहुत ज़रूरी चेतावनी: कमेंट या DM में जो लोग पैसे लेकर अकाउंट खोलने का दावा करते हैं, वे ठग होते हैं। अपना पासवर्ड या OTP किसी को कभी न दें!',
+          'एक सबसे बड़ी बात… कमेंट या DM में जो लोग पैसे लेकर आईडी खोलने की बात करते हैं, वे सब स्कैमर हैं। अपना पासवर्ड या OTP किसी को भी कभी मत देना।',
         scriptEn:
-          'Critical warning: anyone in comments or DMs offering paid recovery is a scammer. Only Instagram reviews appeals—never share your password or OTP.',
-        fallbackDuration: 7.8,
-        visual: 'myth',
-        cardLabel: 'SCAM WARNING',
-        cardHighlight: 'Never Pay Agents',
+          'One crucial reminder… anyone in comments or DMs promising paid instant unbans is a scammer. Never share your password or OTP with anyone.',
+        scriptHinglish:
+          'Ek zaroori warning… DM mein jo log paise leke ID unban karne ka vaada karte hain, woh sab scammer hain. Apna password ya OTP kisi ko bhi kabhi mat dena.',
+        fallbackDuration: 8.0,
+        visual: 'ig-scam',
+        cardLabel: 'SCAM ALERT',
+        cardHighlight: 'Block Fake Agents',
       },
       {
         id: 'as-5',
         step: '05',
-        kicker: 'Step 04 · Secure Account',
-        titleHi: 'बहाल होने पर 2FA चालू करें',
+        kicker: 'Step 04 · Back Safe',
+        titleHi: 'ID वापस मिलते ही 2FA ऑन करें',
         titleEn: 'Lock Security With 2FA',
-        bulletsHi: ['Two-Factor Authentication ऑन करें', 'थर्ड-पार्टी बॉट ऐप्स हटाएं', 'असली ईमेल और नंबर जोड़ें'],
-        bulletsEn: ['Turn on 2-Factor Auth', 'Remove risky bot apps', 'Update backup email & phone'],
+        titleHinglish: 'ID Wapas Aate Hi 2FA On Karo',
+        bulletsHi: ['Two-Factor Auth तुरंत ऑन करें', 'पुराने बॉट ऐप्स हटा दें', 'बैकअप ईमेल और नंबर जोड़ें'],
+        bulletsEn: ['Switch on 2-Factor Auth', 'Remove risky bot apps', 'Save backup email & phone'],
+        bulletsHinglish: ['Two-Factor Auth ON karo', 'Risky bot apps remove karo', 'Backup email & phone jodo'],
         scriptHi:
-          'जैसे ही अकाउंट वापस मिले, तुरंत टू-फैक्टर ऑथेंटिकेशन ऑन करें और कोई भी थर्ड-पार्टी ऑटो-फॉलो या बॉट ऐप कनेक्ट हो तो तुरंत हटा दें।',
+          'और जैसे ही आपका अकाउंट रिव्यू होकर वापस आ जाए… सबसे पहले टू-फैक्टर ऑथेंटिकेशन ऑन करें, रिस्की थर्ड-पार्टी ऐप्स हटाएं, और अपनी प्रोफ़ाइल को पूरी तरह सुरक्षित लॉक करें।',
         scriptEn:
-          'Once your account is back, enable two-factor authentication right away and disconnect any risky third-party automation apps.',
-        fallbackDuration: 7.4,
-        visual: 'safety',
+          'And the moment your account is restored… switch on two-factor authentication, remove third-party automation apps, and lock down your profile security.',
+        scriptHinglish:
+          'Aur jaise hi aapki ID review hoke wapas aaye… turant Two-Factor Auth on karo, risky third-party apps hatao, aur apne account ko hamesha ke liye safe lock kar lo.',
+        fallbackDuration: 8.2,
+        visual: 'ig-restored',
+        cardLabel: 'SECURED',
+        cardHighlight: '2FA Enabled',
       },
       {
         id: 'as-6',
         step: '06',
-        kicker: 'Stay Safe',
-        titleHi: 'हमेशा सुरक्षित ग्रोथ चुनें',
-        titleEn: 'Keep Your Account Safe',
-        bulletsHi: ['बॉट्स और स्पैम से दूर रहें', 'जरूरत पर ये वीडियो काम आएगा', 'दोस्तों के साथ शेयर ज़रूर करें'],
-        bulletsEn: ['Stick to organic habits', 'Save this just in case', 'Share to protect creators'],
+        kicker: 'Stay Safe Always',
+        titleHi: 'यह गाइड हर क्रिएटर तक पहुँचाएं',
+        titleEn: 'Share To Protect Creators',
+        titleHinglish: 'Ye Guide Har Creator Ko Bhejo',
+        bulletsHi: ['हमेशा ऑर्गेनिक तरीका चुनें', 'ज़रूरत के लिए सेव कर लें', 'दोस्तों को अभी शेयर करें'],
+        bulletsEn: ['Always grow organically', 'Save for emergencies', 'Share with creator friends'],
+        bulletsHinglish: ['Hamesha organic grow karo', 'Zaroorat ke liye save rakho', 'Doston ko abhi share karo'],
         scriptHi:
-          'भविष्य में अकाउंट सुरक्षित रखने के लिए केवल असली और ऑर्गेनिक तरीके ही अपनाएं। यह जरूरी गाइड सेव कर लें और अपने हर क्रिएटर दोस्त को भेजें!',
+          'आपकी मेहनत से बनी आईडी अनमोल है। इस असली गाइड को सेव कर लें और उस हर दोस्त को भेजें जिसका अकाउंट खतरे में पड़ सकता है। हमेशा सुरक्षित रहें!',
         scriptEn:
-          'Protect your hard work by sticking to safe, organic growth every day. Save this guide for emergencies and share it with fellow creators!',
-        fallbackDuration: 7.4,
+          'Your hard-earned account matters. Save this official recovery walkthrough right now and share it with a creator friend who might need it someday.',
+        scriptHinglish:
+          'Aapki mehnat se bani ID bohot keemti hai. Is real recovery guide ko abhi save karo aur apne har creator dost ko share karo. Stay safe, keep growing!',
+        fallbackDuration: 7.8,
         visual: 'cta',
-        cardLabel: 'PROTECT CREATORS',
-        cardHighlight: 'Save & Share Safely',
+        cardLabel: 'SAVE & SHARE',
+        cardHighlight: 'Protect Your ID',
       },
     ],
   },
